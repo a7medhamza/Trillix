@@ -1,0 +1,25 @@
+using Microsoft.EntityFrameworkCore;
+using Trillix.Domain.Catalog;
+
+namespace Trillix.Infrastructure.Persistence.Repositories;
+
+public class ProductRepository(AppDbContext db) : IProductRepository
+{
+    public Task<Product?> GetActiveAsync(Guid id, CancellationToken ct) =>
+        db.Products.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted, ct);
+
+    public Task<Product?> GetWithImagesAsync(Guid id, CancellationToken ct) =>
+        db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public Task<bool> SkuExistsAsync(string sku, Guid? excludeId, CancellationToken ct) =>
+        db.Products.AnyAsync(p => p.Sku == sku && (!excludeId.HasValue || p.Id != excludeId), ct);
+
+    public Task<bool> SlugExistsAsync(string slug, Guid? excludeId, CancellationToken ct) =>
+        db.Products.AnyAsync(p => p.Slug == slug && (!excludeId.HasValue || p.Id != excludeId), ct);
+
+    public void Add(Product product) => db.Products.Add(product);
+
+    // Added through the DbSet, not product.Images: a child with a preset Guid key found through
+    // a navigation would be treated as an existing row and updated instead of inserted.
+    public void AddImage(ProductImage image) => db.ProductImages.Add(image);
+}
