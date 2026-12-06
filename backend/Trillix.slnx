@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Trillix.Api/Trillix.Api.csproj" />
+  </Folder>
+</Solution>
