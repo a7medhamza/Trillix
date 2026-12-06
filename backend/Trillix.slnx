@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Trillix.Api/Trillix.Api.csproj" />
+    <Project Path="src/Trillix.Application/Trillix.Application.csproj" />
+    <Project Path="src/Trillix.Domain/Trillix.Domain.csproj" />
+    <Project Path="src/Trillix.Infrastructure/Trillix.Infrastructure.csproj" />
   </Folder>
 </Solution>

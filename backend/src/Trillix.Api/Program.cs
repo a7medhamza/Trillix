@@ -1,20 +1,18 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
-using Trillix.Data;
-using Trillix.Modules.Catalog;
-using Trillix.Modules.Catalog.Storage;
-using Trillix.Modules.Identity;
+using Trillix.Api.Auth;
+using Trillix.Api.Endpoints;
+using Trillix.Application;
+using Trillix.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(opt =>
-    opt.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
-
 var imagesPath = Path.Combine(builder.Environment.ContentRootPath,
     builder.Configuration["Storage:ImagesPath"] ?? "uploads/products");
-builder.Services.AddSingleton<IImageStorage>(new LocalImageStorage(imagesPath));
-builder.Services.AddSingleton<IPasswordService, Argon2PasswordService>();
-builder.Services.AddTrillixIdentity(builder.Configuration);
+
+builder.Services
+    .AddApplication()
+    .AddInfrastructure(builder.Configuration, imagesPath)
+    .AddTrillixAuthentication(builder.Configuration);
 
 var app = builder.Build();
 
