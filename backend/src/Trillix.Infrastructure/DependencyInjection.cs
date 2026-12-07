@@ -6,6 +6,7 @@ using Trillix.Application.Identity;
 using Trillix.Domain.Catalog;
 using Trillix.Domain.Common;
 using Trillix.Domain.Identity;
+using Trillix.Domain.Tenancy;
 using Trillix.Infrastructure.Identity;
 using Trillix.Infrastructure.Persistence;
 using Trillix.Infrastructure.Persistence.Repositories;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IProductQueries, ProductQueries>();
         services.AddScoped<IStaffRepository, StaffRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ITenantRepository, TenantRepository>();
 
         services.AddSingleton<IImageStorage>(new LocalImageStorage(imagesPath));
         services.AddSingleton<IPasswordService, Argon2PasswordService>();

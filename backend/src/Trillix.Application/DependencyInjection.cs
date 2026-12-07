@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Trillix.Application.Catalog;
 using Trillix.Application.Identity;
+using Trillix.Application.Tenancy;
 
 namespace Trillix.Application;
 
@@ -11,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IAdminAuthService, AdminAuthService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<ITenantService, TenantService>();
         return services;
     }
 }

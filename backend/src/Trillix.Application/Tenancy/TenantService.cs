@@ -1,0 +1,71 @@
+using System.Text.RegularExpressions;
+using Trillix.Application.Common;
+using Trillix.Domain.Common;
+using Trillix.Domain.Tenancy;
+
+namespace Trillix.Application.Tenancy;
+
+public partial class TenantService(ITenantRepository tenants, IUnitOfWork unitOfWork) : ITenantService
+{
+    // A DNS label: 1-63 chars, lowercase letters, digits and inner hyphens.
+    [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")]
+    private static partial Regex SlugPattern();
+
+    public async Task<List<TenantItem>> ListAsync(CancellationToken ct) =>
+        (await tenants.ListAsync(ct)).Select(ToItem).ToList();
+
+    public async Task<Result<TenantItem>> CreateAsync(TenantCommand command, Guid actorId, CancellationToken ct)
+    {
+        if (Validate(command, out var name, out var slug) is { } error)
+            return Result<TenantItem>.Invalid(error);
+        if (await tenants.SlugExistsAsync(slug, null, ct))
+            return Result<TenantItem>.Conflict("Slug already exists.");
+
+        var tenant = new Tenant { Name = name, Slug = slug, IsActive = command.IsActive, CreatedBy = actorId };
+        tenants.Add(tenant);
+        await unitOfWork.SaveChangesAsync(ct);
+        return Result<TenantItem>.Ok(ToItem(tenant));
+    }
+
+    public async Task<Result> UpdateAsync(Guid id, TenantCommand command, Guid actorId, CancellationToken ct)
+    {
+        if (Validate(command, out var name, out var slug) is { } error)
+            return Result.Invalid(error);
+
+        var tenant = await tenants.GetAsync(id, ct);
+        if (tenant is null) return Result.NotFound();
+        if (await tenants.SlugExistsAsync(slug, id, ct))
+            return Result.Conflict("Slug already exists.");
+
+        tenant.Name = name;
+        tenant.Slug = slug;
+        tenant.IsActive = command.IsActive;
+        tenant.UpdatedBy = actorId;
+        await unitOfWork.SaveChangesAsync(ct);
+        return Result.Ok();
+    }
+
+    public async Task<Result> DeleteAsync(Guid id, Guid actorId, CancellationToken ct)
+    {
+        var tenant = await tenants.GetAsync(id, ct);
+        if (tenant is null) return Result.NotFound();
+
+        tenant.IsDeleted = true;   // soft delete: the tenant's data and audit trail stay
+        tenant.IsActive = false;
+        tenant.UpdatedBy = actorId;
+        await unitOfWork.SaveChangesAsync(ct);
+        return Result.Ok();
+    }
+
+    private static string? Validate(TenantCommand command, out string name, out string slug)
+    {
+        name = command.Name?.Trim() ?? "";
+        slug = command.Slug?.Trim().ToLowerInvariant() ?? "";
+        if (name.Length is 0 or > 200) return "Name is required (max 200 characters).";
+        if (!SlugPattern().IsMatch(slug))
+            return "Slug must be 1-63 lowercase letters, digits or hyphens, and cannot start or end with a hyphen.";
+        return null;
+    }
+
+    private static TenantItem ToItem(Tenant t) => new(t.Id, t.Name, t.Slug, t.IsActive, t.CreatedAt, t.UpdatedAt);
+}

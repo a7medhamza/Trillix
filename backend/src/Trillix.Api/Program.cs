@@ -31,5 +31,5 @@ app.UseAuthorization();
 
 app.MapAdminAuthEndpoints();
 app.MapProductEndpoints();
-await SuperAdminSeeder.SeedAsync(app.Services);
+app.MapTenantEndpoints();
 app.Run();
