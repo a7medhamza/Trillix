@@ -42,8 +42,7 @@ public class ProductService(
             Sku = sku,
             Price = command.Price,
             StockQuantity = command.StockQuantity,
-            IsActive = true,
-            CreatedBy = Guid.Empty
+            IsActive = true
         };
         products.Add(product);
         await unitOfWork.SaveChangesAsync(ct);

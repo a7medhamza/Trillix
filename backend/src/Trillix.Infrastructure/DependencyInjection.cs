@@ -24,8 +24,8 @@ public static class DependencyInjection
 
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IProductQueries, ProductQueries>();
-        services.AddScoped<IAdminRepository, AdminRepository>();
-        services.AddScoped<IAdminRefreshTokenRepository, AdminRefreshTokenRepository>();
+        services.AddScoped<IStaffRepository, StaffRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
         services.AddSingleton<IImageStorage>(new LocalImageStorage(imagesPath));
         services.AddSingleton<IPasswordService, Argon2PasswordService>();

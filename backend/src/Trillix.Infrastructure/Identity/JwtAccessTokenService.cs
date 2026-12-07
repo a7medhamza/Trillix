@@ -12,7 +12,7 @@ public class JwtAccessTokenService(IOptions<JwtOptions> options) : IJwtAccessTok
 {
     private readonly JwtOptions _jwt = options.Value;
 
-    public (string Token, int ExpiresInSeconds) CreateAccessToken(Admin admin)
+    public (string Token, int ExpiresInSeconds) CreateAccessToken(Staff staff)
     {
         var expiresIn = _jwt.AccessTokenMinutes * 60;
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));
@@ -20,10 +20,10 @@ public class JwtAccessTokenService(IOptions<JwtOptions> options) : IJwtAccessTok
 
         var claims = new[]
         {
-            new Claim(JwtRegisteredClaimNames.Sub, admin.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, admin.Email),
-            new Claim(ClaimTypes.Name, admin.FullName),
-            new Claim(ClaimTypes.Role, AppRoles.Admin)
+            new Claim(JwtRegisteredClaimNames.Sub, staff.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Email, staff.Email),
+            new Claim(ClaimTypes.Name, staff.FullName),
+            new Claim(ClaimTypes.Role, staff.Role.ToString())
         };
 
         var token = new JwtSecurityToken(

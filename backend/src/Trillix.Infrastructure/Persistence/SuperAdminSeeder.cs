@@ -7,34 +7,38 @@ using Trillix.Domain.Identity;
 
 namespace Trillix.Infrastructure.Persistence;
 
-public static class AdminSeeder
+/// <summary>Creates the first SuperAdmin from configuration (user secrets) when no staff exists yet.</summary>
+public static class SuperAdminSeeder
 {
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
-        var admins = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
+        var staff = scope.ServiceProvider.GetRequiredService<IStaffRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordService>();
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<AppDbContext>>();
 
-        if (await admins.AnyAsync(CancellationToken.None)) return;
+        if (await staff.AnyAsync(CancellationToken.None)) return;
 
-        var email = config["SeedAdmin:Email"];
-        var password = config["SeedAdmin:Password"];
+        var email = config["SeedSuperAdmin:Email"];
+        var password = config["SeedSuperAdmin:Password"];
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password) || password.Length < 12)
         {
-            logger.LogWarning("No admin exists and SeedAdmin settings are missing or too weak (min 12 chars). Skipping seed.");
+            logger.LogWarning("No staff exists and SeedSuperAdmin settings are missing or too weak (min 12 chars). Skipping seed.");
             return;
         }
 
-        admins.Add(new Admin
+        staff.Add(new Staff
         {
+            Role = StaffRole.SuperAdmin,
+            TenantId = null,
             Email = email.Trim().ToLowerInvariant(),
-            FullName = config["SeedAdmin:FullName"] ?? "Administrator",
-            PasswordHash = hasher.Hash(password)
+            FullName = config["SeedSuperAdmin:FullName"] ?? "Super Admin",
+            PasswordHash = hasher.Hash(password),
+            CreatedBy = null   // created by the system
         });
         await unitOfWork.SaveChangesAsync();
-        logger.LogInformation("Initial admin {Email} created.", email);
+        logger.LogInformation("Initial SuperAdmin {Email} created.", email);
     }
 }

@@ -3,6 +3,7 @@ using Trillix.Api.Auth;
 using Trillix.Api.Endpoints;
 using Trillix.Application;
 using Trillix.Infrastructure;
+using Trillix.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,4 +31,5 @@ app.UseAuthorization();
 
 app.MapAdminAuthEndpoints();
 app.MapProductEndpoints();
+await SuperAdminSeeder.SeedAsync(app.Services);
 app.Run();

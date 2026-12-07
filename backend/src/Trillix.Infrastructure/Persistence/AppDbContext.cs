@@ -1,33 +1,51 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Trillix.Domain.Catalog;
 using Trillix.Domain.Common;
 using Trillix.Domain.Identity;
+using Trillix.Domain.Tenancy;
 
 namespace Trillix.Infrastructure.Persistence;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IUnitOfWork
 {
-    public DbSet<Admin> Admins => Set<Admin>();
-    public DbSet<AdminRefreshToken> AdminRefreshTokens => Set<AdminRefreshToken>();
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Staff> Staff => Set<Staff>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.Entity<Admin>(e =>
+        b.Entity<Tenant>(e =>
         {
-            e.Property(a => a.Email).HasMaxLength(256).IsRequired();
-            e.Property(a => a.FullName).HasMaxLength(200).IsRequired();
-            e.Property(a => a.PasswordHash).HasMaxLength(255).IsRequired();
-            e.HasIndex(a => a.Email).IsUnique();
+            e.Property(t => t.Name).HasMaxLength(200).IsRequired();
+            e.Property(t => t.Slug).HasMaxLength(63).IsRequired();   // max length of a DNS label
+            e.HasIndex(t => t.Slug).IsUnique();
+            AuditedByStaff(e);
         });
 
-        b.Entity<AdminRefreshToken>(e =>
+        b.Entity<Staff>(e =>
+        {
+            e.Property(s => s.Email).HasMaxLength(256).IsRequired();
+            e.Property(s => s.FullName).HasMaxLength(200).IsRequired();
+            e.Property(s => s.PasswordHash).HasMaxLength(255).IsRequired();
+            e.Property(s => s.Role).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(s => s.Email).IsUnique();   // global: dashboard login finds the tenant from the email
+            e.HasOne<Tenant>().WithMany()
+                .HasForeignKey(s => s.TenantId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t => t.HasCheckConstraint("CK_Staff_Role_TenantId",
+                "([Role] = 'SuperAdmin' AND [TenantId] IS NULL) OR ([Role] <> 'SuperAdmin' AND [TenantId] IS NOT NULL)"));
+            AuditedByStaff(e);
+        });
+
+        b.Entity<RefreshToken>(e =>
         {
             e.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
             e.HasIndex(t => t.TokenHash);
-            e.HasOne(t => t.Admin).WithMany()
-                .HasForeignKey(t => t.AdminId)
+            e.HasOne(t => t.Staff).WithMany()
+                .HasForeignKey(t => t.StaffId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -50,6 +68,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(i => i.Product).WithMany(p => p.Images)
              .HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
+    }
+
+    // CreatedBy/UpdatedBy reference Staff. NO ACTION: SQL Server rejects multiple cascade paths,
+    // and staff are soft-deleted anyway.
+    private static void AuditedByStaff<T>(EntityTypeBuilder<T> e) where T : AuditableEntity
+    {
+        e.HasOne<Staff>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.NoAction);
+        e.HasOne<Staff>().WithMany().HasForeignKey(x => x.UpdatedBy).OnDelete(DeleteBehavior.NoAction);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken ct = default)

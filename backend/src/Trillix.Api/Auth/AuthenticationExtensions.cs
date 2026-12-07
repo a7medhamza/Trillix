@@ -35,8 +35,8 @@ public static class AuthenticationExtensions
 
         services.AddAuthorization(options =>
         {
-            options.AddPolicy("Admin", p => p.RequireRole(AppRoles.Admin));
-            options.AddPolicy("Client", p => p.RequireRole(AppRoles.Client));
+            // SuperAdmin has full access, so it also passes the tenant Admin policy.
+            options.AddPolicy("Admin", p => p.RequireRole(nameof(StaffRole.Admin), nameof(StaffRole.SuperAdmin)));
         });
 
         return services;
