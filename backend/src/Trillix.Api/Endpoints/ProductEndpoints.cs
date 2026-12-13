@@ -1,3 +1,4 @@
+﻿using System.ComponentModel.DataAnnotations;
 using Trillix.Application.Catalog;
 using Trillix.Application.Common;
 
@@ -45,10 +46,15 @@ public static class ProductEndpoints
             return Results.Created(url, new { url });
         }).DisableAntiforgery();
     }
-
-    private sealed record CreateProductRequest(string? Name, string? Description, string? Sku, decimal Price, int StockQuantity);
-
-    private sealed record UpdateProductRequest(string? Name, string? Description, string? Sku, string? Slug, bool IsActive, bool IsDeleted);
-
-    private sealed record UpdateInventoryRequest(decimal Price, int StockQuantity);
 }
+
+// Public and top-level: the .NET 10 validation generator skips internal and nested types.
+// Lengths match the database columns; business rules (required, not negative) stay in ProductService.
+public sealed record CreateProductRequest(
+    [StringLength(200)] string? Name, string? Description, [StringLength(50)] string? Sku, decimal Price, int StockQuantity);
+
+public sealed record UpdateProductRequest(
+    [StringLength(200)] string? Name, string? Description, [StringLength(50)] string? Sku, [StringLength(200)] string? Slug,
+    bool IsActive, bool IsDeleted);
+
+public sealed record UpdateInventoryRequest(decimal Price, int StockQuantity);

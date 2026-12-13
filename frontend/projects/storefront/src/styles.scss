@@ -1,0 +1,8 @@
+// Styles shared by every page. Colours come from styles/theme.scss; page-specific styles live next to each component.
+
+:root {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+body { margin: 0; }

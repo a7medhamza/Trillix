@@ -7,25 +7,8 @@ import { AuthService, errorMessage } from '../auth';
 @Component({
   selector: 'app-login',
   imports: [FormsModule],
-  template: `
-    <main class="card narrow">
-      <h1>Trillix platform</h1>
-      <p class="muted">Sign in as SuperAdmin</p>
-
-      <form (ngSubmit)="submit()">
-        <label>Email
-          <input type="email" name="email" [(ngModel)]="email" required autocomplete="username" />
-        </label>
-        <label>Password
-          <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" />
-        </label>
-
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-
-        <button type="submit" [disabled]="busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
-      </form>
-    </main>
-  `,
+  templateUrl: './login.html',
+  styleUrl: './login.scss',
 })
 export class Login {
   private readonly http = inject(HttpClient);

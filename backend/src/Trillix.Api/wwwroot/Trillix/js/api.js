@@ -65,8 +65,17 @@ async function api(path, options = {}) {
     }
   }
 
-  if (!res.ok) throw { status: res.status, body };
+  if (!res.ok) throw { status: res.status, body: problemText(body) };
   return body;
+}
+
+/** Errors arrive as ProblemDetails; pages show this text: the detail, else the validation messages. */
+function problemText(body) {
+  if (!body || typeof body !== 'object') return body;
+  if (body.status === 403) return "You don't have permission to do this.";
+  if (body.detail) return body.detail;
+  if (body.errors) return Object.values(body.errors).flat().join(' ');
+  return body.title;
 }
 
 async function apiForm(path, formData) {
@@ -92,6 +101,6 @@ async function apiForm(path, formData) {
     }
   }
 
-  if (!res.ok) throw { status: res.status, body };
+  if (!res.ok) throw { status: res.status, body: problemText(body) };
   return body;
 }

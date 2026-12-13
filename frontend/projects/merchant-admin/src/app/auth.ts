@@ -60,10 +60,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 export const superAdminGuard: CanActivateFn = () =>
   inject(AuthService).isSuperAdmin() || inject(Router).createUrlTree(['/login']);
 
-/** Backend validation errors arrive as a JSON string body. */
+/** Backend errors arrive as ProblemDetails: show the detail, else the validation messages. */
 export function errorMessage(err: unknown): string {
   const e = err as HttpErrorResponse;
-  if (typeof e?.error === 'string' && e.error) return e.error;
+  if (e?.status === 403) return "You don't have permission to do this.";
+  const problem = e?.error as { detail?: string; errors?: Record<string, string[]> } | null;
+  if (problem?.detail) return problem.detail;
+  if (problem?.errors) return Object.values(problem.errors).flat().join(' ');
   if (e?.status === 0) return 'Cannot reach the server. Is the API running?';
   return `Request failed (${e?.status ?? 'unknown'}).`;
 }

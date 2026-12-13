@@ -1,3 +1,4 @@
+﻿using System.ComponentModel.DataAnnotations;
 using Trillix.Application.Identity;
 
 namespace Trillix.Api.Endpoints;
@@ -24,7 +25,8 @@ public static class AdminAuthEndpoints
             return Results.NoContent();
         });
     }
-
-    private sealed record LoginRequest(string? Email, string? Password);
-    private sealed record RefreshRequest(string? RefreshToken);
 }
+
+// Public and top-level: the .NET 10 validation generator skips internal and nested types.
+public sealed record LoginRequest([StringLength(256)] string? Email, [StringLength(256)] string? Password);
+public sealed record RefreshRequest([StringLength(256)] string? RefreshToken);

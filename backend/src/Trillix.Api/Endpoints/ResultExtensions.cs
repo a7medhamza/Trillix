@@ -7,9 +7,9 @@ internal static class ResultExtensions
     /// <summary>Maps a failed use-case result to its HTTP response.</summary>
     public static IResult ToProblem(this Result result) => result.Status switch
     {
-        ResultStatus.NotFound => Results.NotFound(),
-        ResultStatus.Conflict => Results.Conflict(result.Error),
-        ResultStatus.Invalid => Results.BadRequest(result.Error),
+        ResultStatus.NotFound => Results.Problem(result.Error, statusCode: StatusCodes.Status404NotFound),
+        ResultStatus.Conflict => Results.Problem(result.Error, statusCode: StatusCodes.Status409Conflict),
+        ResultStatus.Invalid => Results.Problem(result.Error, statusCode: StatusCodes.Status400BadRequest),
         _ => throw new InvalidOperationException($"Result status {result.Status} is not a failure.")
     };
 

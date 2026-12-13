@@ -9,7 +9,11 @@
   "projects": {
     "merchant-admin": {
       "projectType": "application",
-      "schematics": {},
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
       "root": "projects/merchant-admin",
       "sourceRoot": "projects/merchant-admin/src",
       "prefix": "app",
@@ -26,7 +30,8 @@
               }
             ],
             "styles": [
-              "projects/merchant-admin/src/styles.css"
+              "styles/theme.scss",
+              "projects/merchant-admin/src/styles.scss"
             ]
           },
           "configurations": {
@@ -76,7 +81,11 @@
     },
     "storefront": {
       "projectType": "application",
-      "schematics": {},
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
       "root": "projects/storefront",
       "sourceRoot": "projects/storefront/src",
       "prefix": "app",
@@ -93,7 +102,8 @@
               }
             ],
             "styles": [
-              "projects/storefront/src/styles.css"
+              "styles/theme.scss",
+              "projects/storefront/src/styles.scss"
             ],
             "server": "projects/storefront/src/main.server.ts",
             "outputMode": "server",
@@ -174,6 +184,11 @@
           "options": {
             "tsConfig": "projects/api-client/tsconfig.spec.json"
           }
+        }
+      },
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
         }
       }
     }

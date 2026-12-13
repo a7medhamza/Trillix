@@ -1,0 +1,35 @@
+// Trillix colour palette: the one place colours are defined. Both apps load this file first (angular.json "styles"),
+// so every component can use these variables. Never hard-code a colour elsewhere.
+//
+// Light or dark follows the operating system setting. To force one, set <html data-theme="light"> or "dark".
+// The ratios are WCAG contrast against --color-bg.
+
+:root {
+  color-scheme: light dark;
+
+  //                          light      dark
+  --color-bg:         light-dark(#ffffff, #0a0c0f);
+  --color-text:       light-dark(#010305, #e7edf5); // 20.7:1 | 16.8:1
+  --color-text-muted: light-dark(#3f4349, #adb3ba); // 10.0:1 |  9.3:1
+  --color-primary:    light-dark(#084280, #7db5fd); // 10.0:1 |  9.3:1
+  --color-coral:      light-dark(#752213, #fc907a); // 10.5:1 |  8.8:1
+  --color-teal:       light-dark(#014f3d, #3bcea5); //  9.6:1 |  9.9:1
+  --color-violet:     light-dark(#542d73, #ca9af5); // 10.5:1 |  8.9:1
+  --color-amber:      light-dark(#563f01, #daab3b); // 10.0:1 |  9.3:1
+
+  // Derived from the palette above
+  --color-page: color-mix(in srgb, var(--color-text) 4%, var(--color-bg)); // page behind the cards
+  --color-border: color-mix(in srgb, var(--color-text) 15%, var(--color-bg));
+  --color-on-primary: var(--color-bg); // text on a primary-coloured button
+  --color-danger: var(--color-coral);
+  --color-success: var(--color-teal);
+  --color-warning: var(--color-amber);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

@@ -74,7 +74,8 @@ Trillix/
 │       ├── Trillix.Domain/          Entities, repository interfaces, IUnitOfWork
 │       ├── Trillix.Application/     Use-case services, ports, results
 │       ├── Trillix.Infrastructure/  EF Core, migrations, repositories, Argon2, JWT, file storage
-│       └── Trillix.Api/             Minimal API endpoints, authentication, composition root
+│       ├── Trillix.Api/             Minimal API endpoints, authentication, composition root
+│       └── Trillix.Migration/       Console app that applies the SQL scripts in Scripts/ (schema + seed data)
 ├── frontend/                    Angular workspace (open frontend/ in your editor)
 │   └── projects/
 │       ├── merchant-admin/          Merchant dashboard (browser app)
@@ -120,10 +121,10 @@ Rules:
 
 ### Key design decisions
 
-- **Code First + migrations**: schema versioned in Git.
+- **SQL scripts, versioned in Git**: every schema change and seed runs through `Trillix.Migration`, which records each applied script in `dbo.MigrationHistory`.
 - **Images on disk, metadata in SQL** behind `IImageStorage` (moves to blob storage for multi-tenancy).
 - **Upload validation**: size limit, extension allow-list, magic-byte check.
-- **Soft delete**: `IsDeleted` on `BaseEntity`.
+- **Soft delete**: `IsDeleted` on `BaseEntity`. A global query filter hides deleted rows (`IgnoreQueryFilters()` to see them), and `AppDbContext.SaveChanges` turns every `Remove()` into an update that sets `IsDeleted`, so rows are never physically deleted.
 - **Optimistic concurrency** on `Product` (`RowVersion`).
 - **Money as `decimal(18,2)`**.
 - **Passwords hashed with Argon2id**; refresh tokens stored only as SHA-256 hashes and rotated on each use.
@@ -159,25 +160,62 @@ cd backend
 dotnet user-secrets set "ConnectionStrings:Default" "<your-connection-string>" --project src/Trillix.Api
 dotnet user-secrets set "Storage:ImagesPath" "uploads/products"               --project src/Trillix.Api
 dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-characters>"          --project src/Trillix.Api
+dotnet user-secrets set "SeedSuperAdmin:Email" "<email>"                     --project src/Trillix.Api
+dotnet user-secrets set "SeedSuperAdmin:Password" "<at-least-12-characters>" --project src/Trillix.Api
+dotnet user-secrets set "SeedSuperAdmin:FullName" "<name>"                   --project src/Trillix.Api
 
-dotnet ef database update --project src/Trillix.Infrastructure --startup-project src/Trillix.Api
+dotnet run --project src/Trillix.Migration     # creates the database if needed, applies new scripts, seeds the SuperAdmin
 dotnet run --project src/Trillix.Api
 ```
 
 The API listens on `http://localhost:5215`. The legacy static admin UI is still served at
 `/Trillix/administration/login.html` until the Angular dashboard replaces it.
 
-**First admin account**: `AdminSeeder` (in Infrastructure) creates one from `SeedAdmin:Email`,
-`SeedAdmin:Password` (min 12 characters) and `SeedAdmin:FullName`, but it is **not called at startup
-yet**. Until it is wired into `Program.cs`, insert the first admin manually.
+**First admin account**: on its first successful run, `Trillix.Migration` calls `SuperAdminSeeder`
+(in Infrastructure), which creates the SuperAdmin from `SeedSuperAdmin:Email`, `SeedSuperAdmin:Password`
+(min 12 characters) and `SeedSuperAdmin:FullName` when no staff exists yet. It is then recorded as
+`SeedSuperAdmin` in `dbo.MigrationHistory` and never runs again on that database. If the settings are
+missing, the run fails with exit code 1 and the seed is retried on the next run.
 
-New migration:
+### Database changes (`Trillix.Migration`)
 
-```bash
-dotnet ef migrations add <Name> --project src/Trillix.Infrastructure --startup-project src/Trillix.Api -o Persistence/Migrations
+Every schema change and every data seed is a new `.sql` file in `backend/src/Trillix.Migration/Scripts/`,
+named `yyyyMMddHHmmss_Description.sql` (the current date and time, then what it does):
+
+```powershell
+New-Item "src/Trillix.Migration/Scripts/$(Get-Date -Format yyyyMMddHHmmss)_AddOrdersTable.sql"
 ```
 
-Apply schema changes through migrations only, not manual edits in SSMS.
+- Scripts run in name order. Each one runs **once per database**: the runner records it in
+  `dbo.MigrationHistory` (script name, date, SQL login) in the same transaction as the script itself,
+  so a failing script is rolled back completely and stops the run with exit code 1.
+- Each run prints what it reads from the history table, which scripts it will execute, the result of
+  each one (with the failing line of the script) and a summary. The same output is saved as a snapshot in
+  `Logs/yyyyMMddHHmmss_Succeeded.log` or `_Failed.log`: in `src/Trillix.Migration/Logs/` when run from
+  source, next to the exe when deployed.
+- **Never edit or rename a script that has been applied anywhere.** Fix it with a new script.
+- Separate batches with `GO` on its own line, as in SSMS.
+- Seed data goes in scripts too; guard it with `IF NOT EXISTS` so it is safe on databases that already hold the data.
+  The first SuperAdmin is the exception: its password must be hashed with Argon2, so the runner seeds it
+  in code once (see *First admin account*).
+- Keep the EF Core model (`AppDbContext`) in step with the scripts. To get the SQL for a model change,
+  you can add an EF migration and run `dotnet ef migrations script <Previous> <New>`, then save the output as a script.
+
+On each server, deploy by publishing the runner and running it with that server's connection string.
+The scripts are built into the exe, so nothing else needs to be copied:
+
+```powershell
+dotnet publish src/Trillix.Migration -c Release -o publish/migration
+```
+```powershell
+publish/migration/Trillix.Migration.exe --ConnectionStrings:Default "<server connection string>"
+```
+
+The runner reads the same settings as `Trillix.Api`: the API's `appsettings.json` and
+`appsettings.{Environment}.json` are copied next to the exe at build time, then the API's user secrets,
+environment variables (for example `ConnectionStrings__Default`) and command-line arguments override them.
+
+Apply schema changes through scripts only, not manual edits in SSMS.
 
 ### Frontend
 

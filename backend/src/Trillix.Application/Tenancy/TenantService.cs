@@ -50,9 +50,9 @@ public partial class TenantService(ITenantRepository tenants, IUnitOfWork unitOf
         var tenant = await tenants.GetAsync(id, ct);
         if (tenant is null) return Result.NotFound();
 
-        tenant.IsDeleted = true;   // soft delete: the tenant's data and audit trail stay
         tenant.IsActive = false;
         tenant.UpdatedBy = actorId;
+        tenants.Remove(tenant);   // soft delete: the tenant's data and audit trail stay
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Ok();
     }

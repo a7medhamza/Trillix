@@ -73,7 +73,7 @@ public class ProductService(
         product.Description = Clean(command.Description);
         product.Sku = sku;
         product.IsActive = command.IsActive;
-        product.IsDeleted = command.IsDeleted;
+        if (command.IsDeleted) products.Remove(product);   // soft delete; a deleted product cannot be found to restore
 
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Ok();
@@ -98,8 +98,8 @@ public class ProductService(
         var product = await products.GetActiveAsync(id, ct);
         if (product is null) return Result.NotFound();
 
-        product.IsDeleted = true;
         product.IsActive = false;
+        products.Remove(product);   // soft delete
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Ok();
     }

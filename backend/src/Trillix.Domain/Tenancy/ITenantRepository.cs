@@ -12,4 +12,7 @@ public interface ITenantRepository
     Task<bool> SlugExistsAsync(string slug, Guid? excludeId, CancellationToken ct);
 
     void Add(Tenant tenant);
+
+    /// <summary>Soft-deletes the tenant when changes are saved.</summary>
+    void Remove(Tenant tenant);
 }

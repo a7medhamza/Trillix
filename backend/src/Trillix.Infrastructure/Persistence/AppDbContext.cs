@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Trillix.Domain.Catalog;
@@ -68,6 +69,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(i => i.Product).WithMany(p => p.Images)
              .HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        // Soft delete: every query on a BaseEntity skips IsDeleted rows. Use IgnoreQueryFilters() to see them.
+        foreach (var type in b.Model.GetEntityTypes().Where(t => typeof(BaseEntity).IsAssignableFrom(t.ClrType)))
+        {
+            var entity = Expression.Parameter(type.ClrType, "e");
+            type.SetQueryFilter(Expression.Lambda(
+                Expression.Not(Expression.Property(entity, nameof(BaseEntity.IsDeleted))), entity));
+        }
     }
 
     // CreatedBy/UpdatedBy reference Staff. NO ACTION: SQL Server rejects multiple cascade paths,
@@ -78,14 +87,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         e.HasOne<Staff>().WithMany().HasForeignKey(x => x.UpdatedBy).OnDelete(DeleteBehavior.NoAction);
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken ct = default)
+    // Every SaveChanges/SaveChangesAsync overload ends in one of these two.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        ApplySoftDeleteAndAudit();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken ct = default)
+    {
+        ApplySoftDeleteAndAudit();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+    }
+
+    private void ApplySoftDeleteAndAudit()
+    {
+        // Remove() never deletes a row: it becomes an update that sets IsDeleted.
+        foreach (var entry in ChangeTracker.Entries<BaseEntity>().Where(e => e.State == EntityState.Deleted).ToList())
+        {
+            entry.State = EntityState.Modified;
+            entry.Entity.IsDeleted = true;
+        }
+
         foreach (var entry in ChangeTracker.Entries<AuditableEntity>())
             if (entry.State == EntityState.Modified)
                 entry.Entity.UpdatedAt = DateTime.UtcNow;
             else if (entry.State == EntityState.Added)
                 entry.Entity.CreatedAt = DateTime.UtcNow;
-
-        return base.SaveChangesAsync(ct);
     }
 }
