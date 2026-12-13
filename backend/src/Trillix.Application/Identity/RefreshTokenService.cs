@@ -8,31 +8,31 @@ namespace Trillix.Application.Identity;
 
 /// <summary>Refresh-token lifecycle: issue, rotate (one use only), revoke. Only hashes are stored.</summary>
 public class RefreshTokenService(
-    IAdminRefreshTokenRepository tokens,
+    IRefreshTokenRepository tokens,
     IUnitOfWork unitOfWork,
     IOptions<JwtOptions> options) : IRefreshTokenService
 {
     private readonly JwtOptions _jwt = options.Value;
 
-    public async Task<string> IssueAsync(Admin admin, CancellationToken ct = default)
+    public async Task<string> IssueAsync(Staff staff, CancellationToken ct = default)
     {
         var token = GenerateToken();
-        tokens.Add(NewRow(admin.Id, token));
+        tokens.Add(NewRow(staff.Id, token));
         await unitOfWork.SaveChangesAsync(ct);
         return token;
     }
 
-    public async Task<(Admin Admin, string NewRefreshToken)?> RotateAsync(string refreshToken, CancellationToken ct = default)
+    public async Task<(Staff Staff, string NewRefreshToken)?> RotateAsync(string refreshToken, CancellationToken ct = default)
     {
         var row = await tokens.GetUnrevokedByHashAsync(Hash(refreshToken), ct);
-        if (row is null || row.ExpiresAt <= DateTime.UtcNow || !row.Admin.IsActive)
+        if (row is null || row.ExpiresAt <= DateTime.UtcNow || !row.Staff.IsActive)
             return null;
 
         row.RevokedAt = DateTime.UtcNow;
         var newToken = GenerateToken();
-        tokens.Add(NewRow(row.AdminId, newToken));
+        tokens.Add(NewRow(row.StaffId, newToken));
         await unitOfWork.SaveChangesAsync(ct);
-        return (row.Admin, newToken);
+        return (row.Staff, newToken);
     }
 
     public async Task RevokeAsync(string refreshToken, CancellationToken ct = default)
@@ -44,9 +44,9 @@ public class RefreshTokenService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    private AdminRefreshToken NewRow(Guid adminId, string token) => new()
+    private RefreshToken NewRow(Guid staffId, string token) => new()
     {
-        AdminId = adminId,
+        StaffId = staffId,
         TokenHash = Hash(token),
         ExpiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshTokenDays),
         CreatedAt = DateTime.UtcNow

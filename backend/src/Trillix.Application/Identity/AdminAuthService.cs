@@ -3,7 +3,7 @@ using Trillix.Domain.Identity;
 namespace Trillix.Application.Identity;
 
 public class AdminAuthService(
-    IAdminRepository admins,
+    IStaffRepository staffMembers,
     IPasswordService passwords,
     IJwtAccessTokenService accessTokens,
     IRefreshTokenService refreshTokens) : IAdminAuthService
@@ -14,12 +14,12 @@ public class AdminAuthService(
         if (string.IsNullOrEmpty(normalized) || string.IsNullOrEmpty(password))
             return null;
 
-        var admin = await admins.GetByEmailAsync(normalized, ct);
-        if (admin is null || !admin.IsActive || !passwords.Verify(password, admin.PasswordHash))
+        var staff = await staffMembers.GetByEmailAsync(normalized, ct);
+        if (staff is null || !staff.IsActive || !passwords.Verify(password, staff.PasswordHash))
             return null;
 
-        var (accessToken, expiresIn) = accessTokens.CreateAccessToken(admin);
-        var refreshToken = await refreshTokens.IssueAsync(admin, ct);
+        var (accessToken, expiresIn) = accessTokens.CreateAccessToken(staff);
+        var refreshToken = await refreshTokens.IssueAsync(staff, ct);
         return new AuthTokens(accessToken, refreshToken, expiresIn);
     }
 
@@ -32,7 +32,7 @@ public class AdminAuthService(
         if (rotated is null)
             return null;
 
-        var (accessToken, expiresIn) = accessTokens.CreateAccessToken(rotated.Value.Admin);
+        var (accessToken, expiresIn) = accessTokens.CreateAccessToken(rotated.Value.Staff);
         return new AuthTokens(accessToken, rotated.Value.NewRefreshToken, expiresIn);
     }
 

@@ -1,0 +1,46 @@
+<header class="bar">
+  <h1>Tenants</h1>
+  <button class="link" (click)="logout()">Sign out</button>
+</header>
+
+<main class="card">
+  <h2>{{ editingId() ? 'Edit tenant' : 'Add tenant' }}</h2>
+  <form class="row" (ngSubmit)="save()">
+    <label>Name <input name="name" [(ngModel)]="name" required maxlength="200" /></label>
+    <label>Slug (subdomain) <input name="slug" [(ngModel)]="slug" required maxlength="63" placeholder="my-shop" /></label>
+    <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active</label>
+    <button type="submit" [disabled]="busy()">{{ editingId() ? 'Save' : 'Add' }}</button>
+    @if (editingId()) { <button type="button" class="link" (click)="resetForm()">Cancel</button> }
+  </form>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+</main>
+
+<main class="card">
+  @if (loading()) {
+    <p class="muted">Loading…</p>
+  } @else if (tenants().length === 0) {
+    <p class="muted">No tenants yet.</p>
+  } @else {
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Slug</th><th>Status</th><th>Created</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (t of tenants(); track t.id) {
+          <tr>
+            <td>{{ t.name }}</td>
+            <td><code>{{ t.slug }}</code></td>
+            <td>
+              <span class="badge" [class.off]="!t.isActive">{{ t.isActive ? 'Active' : 'Inactive' }}</span>
+            </td>
+            <td>{{ t.createdAt | date: 'medium' }}</td>
+            <td class="actions">
+              <button class="link" (click)="edit(t)">Edit</button>
+              <button class="link danger" (click)="remove(t)">Delete</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</main>

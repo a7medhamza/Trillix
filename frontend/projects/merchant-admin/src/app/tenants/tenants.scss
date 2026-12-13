@@ -1,0 +1,48 @@
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 960px;
+  margin: 0 auto 16px;
+}
+
+form.row {
+  grid-template-columns: 2fr 2fr auto auto auto;
+  align-items: end;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+table { width: 100%; border-collapse: collapse; }
+
+th, td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+td.actions { text-align: right; white-space: nowrap; }
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-bg));
+
+  &.off {
+    color: var(--color-text-muted);
+    background: color-mix(in srgb, var(--color-text-muted) 12%, var(--color-bg));
+  }
+}

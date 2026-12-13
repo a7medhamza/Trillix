@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Same secrets as Trillix.Api, so the local connection string works for both. -->
+    <UserSecretsId>4113fb68-ca35-4d4a-8007-51abff300921</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For SuperAdminSeeder: AppDbContext, repositories and Argon2 hashing. -->
+    <ProjectReference Include="..\Trillix.Infrastructure\Trillix.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets a run from source save its snapshot in this project's Logs/ folder. -->
+    <AssemblyMetadata Include="ProjectDirectory" Value="$(MSBuildProjectDirectory)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Scripts ship inside the exe, so a deployment can never miss one. -->
+    <EmbeddedResource Include="Scripts\*.sql" LogicalName="Scripts/%(Filename)%(Extension)" />
+    <!-- One source of settings: the API's appsettings files are copied next to the exe. -->
+    <None Include="..\Trillix.Api\appsettings*.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

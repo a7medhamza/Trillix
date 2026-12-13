@@ -1,0 +1,55 @@
+// Styles shared by every page. Colours come from styles/theme.scss; page-specific styles live next to each component.
+
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--color-text);
+  background: var(--color-page);
+}
+
+body { margin: 0; padding: 24px; }
+h1, h2 { margin: 0 0 12px; }
+h2 { font-size: 1.1rem; }
+code { font-size: 0.9rem; }
+
+.card {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 20px;
+  margin: 0 auto 16px;
+  max-width: 960px;
+}
+
+.muted { color: var(--color-text-muted); }
+.error { color: var(--color-danger); margin: 12px 0 0; }
+
+form { display: grid; gap: 12px; }
+label { display: grid; gap: 4px; font-size: 0.9rem; }
+
+input:not([type='checkbox']) {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  background: var(--color-bg);
+}
+input[type='checkbox'] { accent-color: var(--color-primary); }
+
+input:focus-visible,
+button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+
+button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled { opacity: 0.6; cursor: default; }
+
+  &.link { background: none; color: var(--color-primary); padding: 4px 8px; }
+  &.danger { color: var(--color-danger); }
+}
