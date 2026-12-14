@@ -1,6 +1,11 @@
 <main class="card narrow">
-  <h1>Trillix platform</h1>
-  <p class="muted">Sign in as SuperAdmin</p>
+  @if (slug) {
+    <h1>{{ slug }}</h1>
+    <p class="muted">Sign in to this store's administration</p>
+  } @else {
+    <h1>Trillix platform</h1>
+    <p class="muted">Sign in as SuperAdmin</p>
+  }
 
   <form (ngSubmit)="submit()">
     <label>Email

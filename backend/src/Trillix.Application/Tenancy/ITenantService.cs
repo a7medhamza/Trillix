@@ -6,6 +6,7 @@ namespace Trillix.Application.Tenancy;
 public interface ITenantService
 {
     Task<List<TenantItem>> ListAsync(CancellationToken ct);
+    Task<TenantItem?> GetAsync(Guid id, CancellationToken ct);
     Task<Result<TenantItem>> CreateAsync(TenantCommand command, Guid actorId, CancellationToken ct);
     Task<Result> UpdateAsync(Guid id, TenantCommand command, Guid actorId, CancellationToken ct);
     Task<Result> DeleteAsync(Guid id, Guid actorId, CancellationToken ct);

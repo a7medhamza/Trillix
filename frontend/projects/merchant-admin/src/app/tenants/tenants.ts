@@ -89,6 +89,18 @@ export class Tenants implements OnInit {
     });
   }
 
+  /** Impersonation: opens the tenant's administration as this SuperAdmin. */
+  enter(t: Tenant): void {
+    this.error.set('');
+    this.http.post<{ accessToken: string }>(`${API}/${t.id}/enter`, {}).subscribe({
+      next: ({ accessToken }) => {
+        this.auth.enterTenant(accessToken);
+        this.router.navigate(['/', t.slug]);
+      },
+      error: (err) => this.error.set(errorMessage(err)),
+    });
+  }
+
   remove(t: Tenant): void {
     if (!confirm(`Delete tenant "${t.name}"? Its slug cannot be reused afterwards.`)) return;
     this.http.delete(`${API}/${t.id}`).subscribe({

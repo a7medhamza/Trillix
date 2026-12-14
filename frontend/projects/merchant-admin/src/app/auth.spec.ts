@@ -27,6 +27,40 @@ describe('AuthService', () => {
   });
 });
 
+describe('AuthService tenants', () => {
+  const auth = new AuthService();
+  afterEach(() => sessionStorage.clear());
+  const platform = token({ [ROLE]: 'SuperAdmin', exp: inOneHour });
+  const inShop = token({ [ROLE]: 'SuperAdmin', exp: inOneHour, tenant_slug: 'shop' });
+
+  it('scopes a tenant token to its own tenant, not the platform', () => {
+    auth.save(token({ [ROLE]: 'Admin', exp: inOneHour, tenant_slug: 'shop' }));
+    expect(auth.isInTenant('shop')).toBe(true);
+    expect(auth.isInTenant('other')).toBe(false);
+    expect(auth.isSuperAdmin()).toBe(false);
+    expect(auth.isImpersonating()).toBe(false);
+  });
+
+  it('enters a tenant and goes back to the platform token', () => {
+    auth.save(platform);
+    auth.enterTenant(inShop);
+    expect(auth.isImpersonating()).toBe(true);
+    expect(auth.isInTenant('shop')).toBe(true);
+    expect(auth.isSuperAdmin()).toBe(false);
+
+    expect(auth.leaveTenant()).toBe(true);
+    expect(auth.token).toBe(platform);
+    expect(auth.isSuperAdmin()).toBe(true);
+    expect(auth.isImpersonating()).toBe(false);
+  });
+
+  it('has no platform to go back to after signing in on the tenant page', () => {
+    auth.save(inShop);
+    expect(auth.isImpersonating()).toBe(false);
+    expect(auth.leaveTenant()).toBe(false);
+  });
+});
+
 describe('errorMessage', () => {
   const error = (status: number, body: unknown) => new HttpErrorResponse({ status, error: body });
 

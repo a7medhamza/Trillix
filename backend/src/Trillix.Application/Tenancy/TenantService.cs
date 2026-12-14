@@ -11,8 +11,14 @@ public partial class TenantService(ITenantRepository tenants, IUnitOfWork unitOf
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")]
     private static partial Regex SlugPattern();
 
+    // The admin app serves a tenant at /{slug}, so a slug may not take a path the app or the API already uses.
+    private static readonly HashSet<string> ReservedSlugs = ["login", "tenants", "api", "media", "admin", "platform"];
+
     public async Task<List<TenantItem>> ListAsync(CancellationToken ct) =>
         (await tenants.ListAsync(ct)).Select(ToItem).ToList();
+
+    public async Task<TenantItem?> GetAsync(Guid id, CancellationToken ct) =>
+        await tenants.GetAsync(id, ct) is { } t ? ToItem(t) : null;
 
     public async Task<Result<TenantItem>> CreateAsync(TenantCommand command, Guid actorId, CancellationToken ct)
     {
@@ -64,6 +70,7 @@ public partial class TenantService(ITenantRepository tenants, IUnitOfWork unitOf
         if (name.Length is 0 or > 200) return "Name is required (max 200 characters).";
         if (!SlugPattern().IsMatch(slug))
             return "Slug must be 1-63 lowercase letters, digits or hyphens, and cannot start or end with a hyphen.";
+        if (ReservedSlugs.Contains(slug)) return $"The slug \"{slug}\" is reserved.";
         return null;
     }
 

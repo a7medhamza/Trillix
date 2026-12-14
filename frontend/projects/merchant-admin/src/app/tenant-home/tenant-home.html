@@ -1,0 +1,23 @@
+@if (impersonating) {
+  <p class="impersonation" role="status">
+    You are working inside this tenant as SuperAdmin <strong>{{ user.name }}</strong>. Changes are recorded under your name.
+    <button class="link" (click)="backToPlatform()">Back to platform</button>
+  </p>
+}
+
+<header class="bar">
+  <h1>{{ tenant()?.name ?? slug }}</h1>
+  <button class="link" (click)="logout()">Sign out</button>
+</header>
+
+<main class="card">
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  } @else {
+    <p>Signed in as <strong>{{ user.name }}</strong> ({{ user.role }}).</p>
+    @if (tenant() && !tenant()!.isActive) {
+      <p class="muted">This tenant is inactive: its own staff cannot sign in.</p>
+    }
+    <nav><a [routerLink]="['/', slug, 'staff']">Manage staff</a></nav>
+  }
+</main>

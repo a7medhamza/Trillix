@@ -1,0 +1,4 @@
+// Name, email, password, active, submit, cancel. minmax(0, …) lets the inputs shrink in a narrow window.
+form.row {
+  grid-template-columns: repeat(3, minmax(0, 2fr)) auto auto auto;
+}

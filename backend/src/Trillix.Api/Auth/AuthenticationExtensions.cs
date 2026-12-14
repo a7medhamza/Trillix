@@ -37,7 +37,12 @@ public static class AuthenticationExtensions
         {
             // SuperAdmin has full access, so it also passes the tenant Admin policy.
             options.AddPolicy("Admin", p => p.RequireRole(nameof(StaffRole.Admin), nameof(StaffRole.SuperAdmin)));
-            options.AddPolicy("SuperAdmin", p => p.RequireRole(nameof(StaffRole.SuperAdmin)));
+            // Platform console: a SuperAdmin token that is not inside a tenant, so impersonation cannot manage tenants.
+            options.AddPolicy("SuperAdmin", p => p
+                .RequireRole(nameof(StaffRole.SuperAdmin))
+                .RequireAssertion(c => !c.User.HasClaim(c => c.Type == TrillixClaims.TenantId)));
+            // A tenant's own pages: any token issued for a tenant (its staff, or a SuperAdmin who entered it).
+            options.AddPolicy("Tenant", p => p.RequireClaim(TrillixClaims.TenantId));
         });
 
         return services;

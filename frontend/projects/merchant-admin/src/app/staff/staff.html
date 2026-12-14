@@ -1,0 +1,48 @@
+<header class="bar">
+  <h1>Staff</h1>
+  <a [routerLink]="['/', slug]">Back to {{ slug }}</a>
+</header>
+
+<main class="card">
+  <h2>{{ editingId() ? 'Edit staff member' : 'Add staff member' }}</h2>
+  <form class="row" (ngSubmit)="save()">
+    <label>Full name <input name="fullName" [(ngModel)]="fullName" required maxlength="200" /></label>
+    <label>Email <input type="email" name="email" [(ngModel)]="email" required maxlength="256" autocomplete="off" /></label>
+    <label>Password
+      <input type="password" name="password" [(ngModel)]="password" [required]="!editingId()" minlength="12" maxlength="256"
+             autocomplete="new-password" [placeholder]="editingId() ? 'Leave empty to keep' : 'At least 12 characters'" />
+    </label>
+    <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active</label>
+    <button type="submit" [disabled]="busy()">{{ editingId() ? 'Save' : 'Add' }}</button>
+    @if (editingId()) { <button type="button" class="link" (click)="resetForm()">Cancel</button> }
+  </form>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+</main>
+
+<main class="card">
+  @if (loading()) {
+    <p class="muted">Loading…</p>
+  } @else if (staff().length === 0) {
+    <p class="muted">No staff yet.</p>
+  } @else {
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (s of staff(); track s.id) {
+          <tr>
+            <td>{{ s.fullName }}</td>
+            <td>{{ s.email }}</td>
+            <td>{{ s.role }}</td>
+            <td><span class="badge" [class.off]="!s.isActive">{{ s.isActive ? 'Active' : 'Inactive' }}</span></td>
+            <td class="actions">
+              <button class="link" (click)="edit(s)" [attr.aria-label]="'Edit ' + s.fullName">Edit</button>
+              <button class="link danger" (click)="remove(s)" [attr.aria-label]="'Delete ' + s.fullName">Delete</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</main>

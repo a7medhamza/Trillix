@@ -8,6 +8,9 @@ public interface ITenantRepository
     /// <summary>Returns the tenant unless it is soft-deleted.</summary>
     Task<Tenant?> GetAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Returns the tenant with this slug unless it is soft-deleted.</summary>
+    Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct);
+
     /// <summary>Includes soft-deleted tenants: a slug (subdomain) is never reused.</summary>
     Task<bool> SlugExistsAsync(string slug, Guid? excludeId, CancellationToken ct);
 

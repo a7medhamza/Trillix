@@ -10,6 +10,7 @@ body { margin: 0; padding: 24px; }
 h1, h2 { margin: 0 0 12px; }
 h2 { font-size: 1.1rem; }
 code { font-size: 0.9rem; }
+a { color: var(--color-primary); }
 
 .card {
   background: var(--color-bg);

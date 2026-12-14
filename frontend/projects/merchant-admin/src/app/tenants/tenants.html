@@ -35,6 +35,7 @@
             </td>
             <td>{{ t.createdAt | date: 'medium' }}</td>
             <td class="actions">
+              <button class="link" (click)="enter(t)" [attr.aria-label]="'Enter ' + t.name">Enter</button>
               <button class="link" (click)="edit(t)">Edit</button>
               <button class="link danger" (click)="remove(t)">Delete</button>
             </td>

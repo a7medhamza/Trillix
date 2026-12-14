@@ -14,15 +14,15 @@ public class RefreshTokenService(
 {
     private readonly JwtOptions _jwt = options.Value;
 
-    public async Task<string> IssueAsync(Staff staff, CancellationToken ct = default)
+    public async Task<string> IssueAsync(Staff staff, Guid? tenantId, CancellationToken ct = default)
     {
         var token = GenerateToken();
-        tokens.Add(NewRow(staff.Id, token));
+        tokens.Add(NewRow(staff.Id, tenantId, token));
         await unitOfWork.SaveChangesAsync(ct);
         return token;
     }
 
-    public async Task<(Staff Staff, string NewRefreshToken)?> RotateAsync(string refreshToken, CancellationToken ct = default)
+    public async Task<(Staff Staff, Guid? TenantId, string NewRefreshToken)?> RotateAsync(string refreshToken, CancellationToken ct = default)
     {
         var row = await tokens.GetUnrevokedByHashAsync(Hash(refreshToken), ct);
         if (row is null || row.ExpiresAt <= DateTime.UtcNow || !row.Staff.IsActive)
@@ -30,9 +30,9 @@ public class RefreshTokenService(
 
         row.RevokedAt = DateTime.UtcNow;
         var newToken = GenerateToken();
-        tokens.Add(NewRow(row.StaffId, newToken));
+        tokens.Add(NewRow(row.StaffId, row.TenantId, newToken));
         await unitOfWork.SaveChangesAsync(ct);
-        return (row.Staff, newToken);
+        return (row.Staff, row.TenantId, newToken);
     }
 
     public async Task RevokeAsync(string refreshToken, CancellationToken ct = default)
@@ -44,9 +44,10 @@ public class RefreshTokenService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    private RefreshToken NewRow(Guid staffId, string token) => new()
+    private RefreshToken NewRow(Guid staffId, Guid? tenantId, string token) => new()
     {
         StaffId = staffId,
+        TenantId = tenantId,
         TokenHash = Hash(token),
         ExpiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshTokenDays),
         CreatedAt = DateTime.UtcNow

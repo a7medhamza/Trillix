@@ -1,0 +1,19 @@
+.bar,
+.impersonation {
+  max-width: 960px;
+  margin: 0 auto 16px;
+}
+
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.impersonation {
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid var(--color-warning);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-bg));
+}
