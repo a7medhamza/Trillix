@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminAuthService, AdminAuthService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<ITenantService, TenantService>();
+        services.AddScoped<IStaffService, StaffService>();
         return services;
     }
 }

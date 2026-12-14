@@ -238,9 +238,23 @@ All `/api/admin/*` routes require the **Admin** JWT policy unless noted.
 
 | Method | Route | Description |
 |---|---|---|
-| `POST` | `/api/admin/auth/login` | Email + password → `accessToken`, `refreshToken`, `expiresIn` |
-| `POST` | `/api/admin/auth/refresh` | Rotate refresh token |
+| `POST` | `/api/admin/auth/login` | Email + password (+ optional `tenantSlug`) → `accessToken`, `refreshToken`, `expiresIn` |
+| `POST` | `/api/admin/auth/refresh` | Rotate refresh token (keeps the session's tenant) |
 | `POST` | `/api/admin/auth/logout` | Revoke refresh token |
+
+### Tenants and impersonation
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/platform/tenants[/{id}]` | Manage tenants (**SuperAdmin** policy: a platform token, not one inside a tenant) |
+| `POST` | `/api/platform/tenants/{id}/enter` | Impersonation: tokens for the SuperAdmin to work inside the tenant |
+| `GET` | `/api/tenant` | The tenant the caller's token works in (**Tenant** policy) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/tenant/staff[/{id}]` | That tenant's staff (**Tenant** policy). Password min 12 characters, required on create; empty on update keeps it. Nobody can deactivate or delete themselves |
+
+- **Platform console** (`/login`, `/tenants` in merchant-admin): SuperAdmins only. Login without `tenantSlug`.
+- **Tenant administration** (`/{slug}`, login at `/{slug}/login`): login with `tenantSlug` accepts that tenant's active staff (while the tenant is active) and SuperAdmins. The token carries `tenant_id` and `tenant_slug` claims.
+- **Impersonation**: the *Enter* button in the tenant table. The token keeps the SuperAdmin's own `sub`, so everything he does is recorded under his name. The admin app keeps the platform token aside for *Back to platform*; a tenant token can never call the platform routes.
+- Slugs `login`, `tenants`, `api`, `media`, `admin` and `platform` are reserved because the admin app serves tenants at `/{slug}`.
 
 ### Products (admin)
 

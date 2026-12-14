@@ -10,7 +10,7 @@ public static class AdminAuthEndpoints
         var auth = app.MapGroup("/api/admin/auth");
 
         auth.MapPost("/login", async (LoginRequest body, IAdminAuthService authService, CancellationToken ct) =>
-            await authService.LoginAsync(body.Email, body.Password, ct) is { } tokens
+            await authService.LoginAsync(body.Email, body.Password, body.TenantSlug, ct) is { } tokens
                 ? Results.Ok(tokens)
                 : Results.Unauthorized());
 
@@ -28,5 +28,6 @@ public static class AdminAuthEndpoints
 }
 
 // Public and top-level: the .NET 10 validation generator skips internal and nested types.
-public sealed record LoginRequest([StringLength(256)] string? Email, [StringLength(256)] string? Password);
+/// <param name="TenantSlug">Set on a tenant's own login page; empty on the platform console.</param>
+public sealed record LoginRequest([StringLength(256)] string? Email, [StringLength(256)] string? Password, [StringLength(63)] string? TenantSlug = null);
 public sealed record RefreshRequest([StringLength(256)] string? RefreshToken);

@@ -11,6 +11,9 @@ public class TenantRepository(AppDbContext db) : ITenantRepository
     public Task<Tenant?> GetAsync(Guid id, CancellationToken ct) =>
         db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
 
+    public Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct) =>
+        db.Tenants.FirstOrDefaultAsync(t => t.Slug == slug, ct);
+
     public Task<bool> SlugExistsAsync(string slug, Guid? excludeId, CancellationToken ct) =>
         db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Slug == slug && (!excludeId.HasValue || t.Id != excludeId), ct);
 

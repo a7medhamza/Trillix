@@ -11,4 +11,5 @@ public class RefreshToken : BaseEntity
     public DateTime ExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? RevokedAt { get; set; }
+    public Guid? TenantId { get; set; }   // tenant the session works in; null = the platform (SuperAdmin only)
 }

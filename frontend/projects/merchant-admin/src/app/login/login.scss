@@ -1,4 +1,45 @@
-.narrow {
-  max-width: 380px;
-  margin-top: 10vh;
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-21);
+  box-sizing: border-box;
+  background: var(--color-surface);
+}
+
+.corner {
+  position: fixed;
+  top: var(--space-13);
+  right: var(--space-21);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  box-sizing: border-box;
+  padding: var(--space-34);
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-21);
+}
+
+.logo {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-8);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-13);
 }
