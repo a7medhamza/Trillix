@@ -13,19 +13,22 @@ describe('TenantHome', () => {
     });
   });
 
-  async function render(tenantActive: boolean, staff: { isActive: boolean }[]) {
+  async function render(tenantActive: boolean, staff: { isActive: boolean }[], products: { stockQuantity: number }[] = []) {
     TestBed.inject(CurrentTenant).tenant.set({ id: '1', name: 'Shop Ltd', slug: 'shop', isActive: tenantActive });
     const fixture = TestBed.createComponent(TenantHome);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne('/api/tenant/staff').flush(staff);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/tenant/staff').flush(staff);
+    http.expectOne('/api/tenant/products').flush(products);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('counts the staff and points to deactivated accounts', async () => {
-    const page = await render(true, [{ isActive: true }, { isActive: true }, { isActive: false }]);
+  it('counts products and staff, and points to stock-outs and deactivated accounts', async () => {
+    const page = await render(true, [{ isActive: true }, { isActive: true }, { isActive: false }], [{ stockQuantity: 0 }, { stockQuantity: 4 }]);
     const values = [...page.querySelectorAll('.stat .value')].map((v) => v.textContent);
-    expect(values).toEqual(['3', '2', '1', 'Active']);
+    expect(values).toEqual(['2', '2', '1', 'Active']);
+    expect(page.querySelector('.alert.coral')?.textContent).toContain('1product out of stock');
     expect(page.querySelector('.alert.violet')?.textContent).toContain('1deactivated staff account');
   });
 

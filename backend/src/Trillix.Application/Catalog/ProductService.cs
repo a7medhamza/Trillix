@@ -21,28 +21,29 @@ public class ProductService(
         [".webp"] = "image/webp"
     };
 
-    public Task<List<ProductListItem>> ListAsync(CancellationToken ct) => queries.ListAsync(ct);
+    public Task<List<ProductListItem>> ListAsync(Guid tenantId, CancellationToken ct) => queries.ListAsync(tenantId, ct);
 
-    public Task<ProductDetails?> GetAsync(Guid id, CancellationToken ct) => queries.GetAsync(id, ct);
+    public Task<ProductDetails?> GetAsync(Guid tenantId, Guid id, CancellationToken ct) => queries.GetAsync(tenantId, id, ct);
 
-    public async Task<Result<CreatedProduct>> CreateAsync(CreateProductCommand command, CancellationToken ct)
+    public async Task<Result<CreatedProduct>> CreateAsync(Guid tenantId, ProductCommand command, Guid actorId, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(command.Name) || string.IsNullOrWhiteSpace(command.Sku) || command.Price < 0)
-            return Result<CreatedProduct>.Invalid("Name and SKU are required; price cannot be negative.");
+        if (Validate(command) is { } error) return Result<CreatedProduct>.Invalid(error);
 
-        var sku = command.Sku.Trim();
-        if (await products.SkuExistsAsync(sku, null, ct))
+        var sku = command.Sku!.Trim();
+        if (await products.SkuExistsAsync(tenantId, sku, null, ct))
             return Result<CreatedProduct>.Conflict("SKU already exists.");
 
         var product = new Product
         {
-            Name = command.Name.Trim(),
-            Slug = await UniqueSlugAsync(Slugify(command.Name), null, ct),
+            TenantId = tenantId,
+            Name = command.Name!.Trim(),
+            Slug = await UniqueSlugAsync(tenantId, Slugify(command.Name), ct),
             Description = Clean(command.Description),
             Sku = sku,
             Price = command.Price,
             StockQuantity = command.StockQuantity,
-            IsActive = true
+            IsActive = command.IsActive,
+            CreatedBy = actorId
         };
         products.Add(product);
         await unitOfWork.SaveChangesAsync(ct);
@@ -50,64 +51,44 @@ public class ProductService(
         return Result<CreatedProduct>.Ok(new CreatedProduct(product.Id, product.Name, product.Slug, product.Sku));
     }
 
-    public async Task<Result> UpdateAsync(Guid id, UpdateProductCommand command, CancellationToken ct)
+    public async Task<Result> UpdateAsync(Guid tenantId, Guid id, ProductCommand command, Guid actorId, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(command.Name) || string.IsNullOrWhiteSpace(command.Sku))
-            return Result.Invalid("Name and SKU are required.");
+        if (Validate(command) is { } error) return Result.Invalid(error);
 
-        var product = await products.GetActiveAsync(id, ct);
+        var product = await products.GetAsync(tenantId, id, ct);
         if (product is null) return Result.NotFound();
 
-        var sku = command.Sku.Trim();
-        if (await products.SkuExistsAsync(sku, id, ct))
+        var sku = command.Sku!.Trim();
+        if (await products.SkuExistsAsync(tenantId, sku, id, ct))
             return Result.Conflict("SKU already exists.");
 
-        var slug = string.IsNullOrWhiteSpace(command.Slug)
-            ? await UniqueSlugAsync(Slugify(command.Name), id, ct)
-            : command.Slug.Trim();
-        if (await products.SlugExistsAsync(slug, id, ct))
-            return Result.Conflict("Slug already exists.");
-
-        product.Name = command.Name.Trim();
-        product.Slug = slug;
+        product.Name = command.Name!.Trim();
         product.Description = Clean(command.Description);
         product.Sku = sku;
+        product.Price = command.Price;
+        product.StockQuantity = command.StockQuantity;
         product.IsActive = command.IsActive;
-        if (command.IsDeleted) products.Remove(product);   // soft delete; a deleted product cannot be found to restore
-
+        product.UpdatedBy = actorId;
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Ok();
     }
 
-    public async Task<Result> UpdateInventoryAsync(Guid id, decimal price, int stockQuantity, CancellationToken ct)
+    public async Task<Result> DeleteAsync(Guid tenantId, Guid id, Guid actorId, CancellationToken ct)
     {
-        if (price < 0 || stockQuantity < 0)
-            return Result.Invalid("Price and stock cannot be negative.");
-
-        var product = await products.GetActiveAsync(id, ct);
-        if (product is null) return Result.NotFound();
-
-        product.Price = price;
-        product.StockQuantity = stockQuantity;
-        await unitOfWork.SaveChangesAsync(ct);
-        return Result.Ok();
-    }
-
-    public async Task<Result> DeleteAsync(Guid id, CancellationToken ct)
-    {
-        var product = await products.GetActiveAsync(id, ct);
+        var product = await products.GetAsync(tenantId, id, ct);
         if (product is null) return Result.NotFound();
 
         product.IsActive = false;
+        product.UpdatedBy = actorId;
         products.Remove(product);   // soft delete
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Ok();
     }
 
     public async Task<Result<string>> AddImageAsync(
-        Guid id, Stream content, string originalFileName, long sizeBytes, CancellationToken ct)
+        Guid tenantId, Guid id, Stream content, string originalFileName, long sizeBytes, Guid actorId, CancellationToken ct)
     {
-        var product = await products.GetWithImagesAsync(id, ct);
+        var product = await products.GetWithImagesAsync(tenantId, id, ct);
         if (product is null) return Result<string>.NotFound();
 
         var ext = Path.GetExtension(originalFileName).ToLowerInvariant();
@@ -128,25 +109,36 @@ public class ProductService(
             ContentType = contentType,
             SizeBytes = sizeBytes,
             SortOrder = product.Images.Count,
-            IsPrimary = product.Images.Count == 0
+            IsPrimary = product.Images.Count == 0,
+            CreatedBy = actorId
         });
+        product.UpdatedBy = actorId;
         await unitOfWork.SaveChangesAsync(ct);
         return Result<string>.Ok(fileName);
     }
 
+    private static string? Validate(ProductCommand command)
+    {
+        if (string.IsNullOrWhiteSpace(command.Name) || string.IsNullOrWhiteSpace(command.Sku))
+            return "Name and SKU are required.";
+        if (command.Price < 0 || command.StockQuantity < 0)
+            return "Price and stock cannot be negative.";
+        return null;
+    }
+
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static string Slugify(string name)
+    private static string Slugify(string? name)
     {
-        var slug = Regex.Replace(name.Trim().ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+        var slug = Regex.Replace((name ?? "").Trim().ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
         return string.IsNullOrEmpty(slug) ? "product" : slug;
     }
 
-    private async Task<string> UniqueSlugAsync(string baseSlug, Guid? excludeId, CancellationToken ct)
+    private async Task<string> UniqueSlugAsync(Guid tenantId, string baseSlug, CancellationToken ct)
     {
         var slug = baseSlug;
         var n = 0;
-        while (await products.SlugExistsAsync(slug, excludeId, ct))
+        while (await products.SlugExistsAsync(tenantId, slug, null, ct))
             slug = $"{baseSlug}-{++n}";
         return slug;
     }

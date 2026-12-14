@@ -63,7 +63,7 @@ button {
   font: var(--text-small);
   font-weight: 600;
 
-  input {
+  input, textarea {
     min-height: var(--control-height);
     padding: 0 var(--space-13);
     border: 1px solid var(--color-control-border);
@@ -74,6 +74,8 @@ button {
     box-sizing: border-box;
     width: 100%;
   }
+
+  textarea { padding: var(--space-8) var(--space-13); resize: vertical; }
 }
 
 // Checkbox in a bordered box.
@@ -216,6 +218,8 @@ select {
   color: var(--color-violet);
 
   &.amber { background: var(--color-amber-soft); color: var(--color-amber); }
+  &.teal { background: var(--color-teal-soft); color: var(--color-teal); }
+  &.neutral { background: var(--color-neutral-soft); color: var(--color-text-muted); }
 }
 
 // Status text with a shape, so it does not rely on colour alone: ● active, ○ off.

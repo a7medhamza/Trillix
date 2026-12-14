@@ -29,8 +29,6 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 app.UseStatusCodePages();               // gives empty 401/403/404 responses a ProblemDetails body
 
 Directory.CreateDirectory(imagesPath);
-app.UseDefaultFiles();
-app.UseStaticFiles();
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(imagesPath),

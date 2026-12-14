@@ -1,16 +1,17 @@
 namespace Trillix.Domain.Catalog;
 
+/// <summary>Every lookup takes the tenant: a store only ever sees its own products.</summary>
 public interface IProductRepository
 {
-    /// <summary>Returns the product unless it is soft-deleted.</summary>
-    Task<Product?> GetActiveAsync(Guid id, CancellationToken ct);
+    /// <summary>Returns the tenant's product unless it is soft-deleted.</summary>
+    Task<Product?> GetAsync(Guid tenantId, Guid id, CancellationToken ct);
 
-    /// <summary>Returns the product with its images unless it is soft-deleted.</summary>
-    Task<Product?> GetWithImagesAsync(Guid id, CancellationToken ct);
+    /// <summary>Returns the tenant's product with its images unless it is soft-deleted.</summary>
+    Task<Product?> GetWithImagesAsync(Guid tenantId, Guid id, CancellationToken ct);
 
-    /// <summary>Include soft-deleted products: the database keeps SKU and slug unique across them.</summary>
-    Task<bool> SkuExistsAsync(string sku, Guid? excludeId, CancellationToken ct);
-    Task<bool> SlugExistsAsync(string slug, Guid? excludeId, CancellationToken ct);
+    /// <summary>Include soft-deleted products: the database keeps SKU and slug unique per tenant across them.</summary>
+    Task<bool> SkuExistsAsync(Guid tenantId, string sku, Guid? excludeId, CancellationToken ct);
+    Task<bool> SlugExistsAsync(Guid tenantId, string slug, Guid? excludeId, CancellationToken ct);
 
     void Add(Product product);
 

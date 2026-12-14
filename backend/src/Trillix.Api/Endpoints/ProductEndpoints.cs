@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Trillix.Application.Catalog;
 using Trillix.Application.Common;
 
@@ -8,53 +9,50 @@ public static class ProductEndpoints
 {
     public static void MapProductEndpoints(this IEndpointRouteBuilder app)
     {
-        var admin = app.MapGroup("/api/admin/products").RequireAuthorization("Admin");
+        // The catalog of the tenant in the caller's token: its own staff, or a SuperAdmin who entered it.
+        var products = app.MapGroup("/api/tenant/products").RequireAuthorization("Tenant");
 
-        admin.MapGet("/", async (IProductService products, CancellationToken ct) =>
-            Results.Ok(await products.ListAsync(ct)));
+        products.MapGet("/", async (ClaimsPrincipal user, IProductService service, CancellationToken ct) =>
+            Results.Ok(await service.ListAsync(user.TenantId(), ct)));
 
-        admin.MapGet("/{id:guid}", async (Guid id, IProductService products, CancellationToken ct) =>
-            await products.GetAsync(id, ct) is { } product ? Results.Ok(product) : Results.NotFound());
+        products.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, IProductService service, CancellationToken ct) =>
+            await service.GetAsync(user.TenantId(), id, ct) is { } product ? Results.Ok(product) : Results.NotFound());
 
-        admin.MapPost("/", async (CreateProductRequest body, IProductService products, CancellationToken ct) =>
+        products.MapPost("/", async (ProductRequest body, ClaimsPrincipal user, IProductService service, CancellationToken ct) =>
         {
-            var result = await products.CreateAsync(
-                new CreateProductCommand(body.Name, body.Description, body.Sku, body.Price, body.StockQuantity), ct);
+            var result = await service.CreateAsync(user.TenantId(), body.ToCommand(), user.StaffId(), ct);
             return result.Status == ResultStatus.Ok
-                ? Results.Created($"/api/admin/products/{result.Value!.Id}", result.Value)
+                ? Results.Created($"/api/tenant/products/{result.Value!.Id}", result.Value)
                 : result.ToProblem();
         });
 
-        admin.MapPut("/{id:guid}", async (Guid id, UpdateProductRequest body, IProductService products, CancellationToken ct) =>
-            (await products.UpdateAsync(id,
-                new UpdateProductCommand(body.Name, body.Description, body.Sku, body.Slug, body.IsActive, body.IsDeleted),
-                ct)).ToNoContent());
+        products.MapPut("/{id:guid}", async (Guid id, ProductRequest body, ClaimsPrincipal user, IProductService service, CancellationToken ct) =>
+            (await service.UpdateAsync(user.TenantId(), id, body.ToCommand(), user.StaffId(), ct)).ToNoContent());
 
-        admin.MapPatch("/{id:guid}/inventory", async (Guid id, UpdateInventoryRequest body, IProductService products, CancellationToken ct) =>
-            (await products.UpdateInventoryAsync(id, body.Price, body.StockQuantity, ct)).ToNoContent());
+        products.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, IProductService service, CancellationToken ct) =>
+            (await service.DeleteAsync(user.TenantId(), id, user.StaffId(), ct)).ToNoContent());
 
-        admin.MapDelete("/{id:guid}", async (Guid id, IProductService products, CancellationToken ct) =>
-            (await products.DeleteAsync(id, ct)).ToNoContent());
-
-        admin.MapPost("/{id:guid}/images", async (Guid id, IFormFile file, IProductService products, CancellationToken ct) =>
+        products.MapPost("/{id:guid}/images", async (Guid id, IFormFile file, ClaimsPrincipal user, IProductService service, CancellationToken ct) =>
         {
             await using var stream = file.OpenReadStream();
-            var result = await products.AddImageAsync(id, stream, file.FileName, file.Length, ct);
+            var result = await service.AddImageAsync(user.TenantId(), id, stream, file.FileName, file.Length, user.StaffId(), ct);
             if (result.Status != ResultStatus.Ok) return result.ToProblem();
 
             var url = $"/media/products/{result.Value}";
             return Results.Created(url, new { url });
-        }).DisableAntiforgery();
+        }).DisableAntiforgery();   // bearer-token API: no cookies, so no cross-site form posts to guard against
     }
 }
 
 // Public and top-level: the .NET 10 validation generator skips internal and nested types.
 // Lengths match the database columns; business rules (required, not negative) stay in ProductService.
-public sealed record CreateProductRequest(
-    [StringLength(200)] string? Name, string? Description, [StringLength(50)] string? Sku, decimal Price, int StockQuantity);
-
-public sealed record UpdateProductRequest(
-    [StringLength(200)] string? Name, string? Description, [StringLength(50)] string? Sku, [StringLength(200)] string? Slug,
-    bool IsActive, bool IsDeleted);
-
-public sealed record UpdateInventoryRequest(decimal Price, int StockQuantity);
+public sealed record ProductRequest(
+    [StringLength(200)] string? Name,
+    [StringLength(4000)] string? Description,
+    [StringLength(50)] string? Sku,
+    decimal Price,
+    int StockQuantity,
+    bool IsActive = true)
+{
+    public ProductCommand ToCommand() => new(Name, Description, Sku, Price, StockQuantity, IsActive);
+}

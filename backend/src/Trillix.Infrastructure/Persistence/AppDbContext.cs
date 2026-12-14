@@ -60,8 +60,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(p => p.Sku).HasMaxLength(50).IsRequired();
             e.Property(p => p.Price).HasPrecision(18, 2);
             e.Property(p => p.RowVersion).IsRowVersion();
-            e.HasIndex(p => p.Sku).IsUnique();
-            e.HasIndex(p => p.Slug).IsUnique();
+            e.HasIndex(p => new { p.TenantId, p.Sku }).IsUnique();
+            e.HasIndex(p => new { p.TenantId, p.Slug }).IsUnique();
+            e.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.NoAction);
         });
 
         b.Entity<ProductImage>(e =>

@@ -1,12 +1,17 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { AuthService, errorMessage } from '../auth';
 import { CurrentTenant } from '../tenant-layout/tenant-layout';
 
 interface StaffMember {
   isActive: boolean;
+}
+
+interface Product {
+  stockQuantity: number;
 }
 
 /** A tenant's dashboard at /{slug}. */
@@ -28,13 +33,21 @@ export class TenantHome implements OnInit {
   ];
 
   protected readonly staff = signal<StaffMember[] | null>(null);
+  protected readonly products = signal<Product[]>([]);
+  protected readonly outOfStock = computed(() => this.products().filter((p) => p.stockQuantity === 0).length);
   protected readonly activeStaff = computed(() => this.staff()?.filter((s) => s.isActive).length ?? 0);
   protected readonly inactiveStaff = computed(() => (this.staff()?.length ?? 0) - this.activeStaff());
   protected readonly error = signal('');
 
   ngOnInit(): void {
-    this.http.get<StaffMember[]>('/api/tenant/staff').subscribe({
-      next: (list) => this.staff.set(list),
+    forkJoin({
+      staff: this.http.get<StaffMember[]>('/api/tenant/staff'),
+      products: this.http.get<Product[]>('/api/tenant/products'),
+    }).subscribe({
+      next: ({ staff, products }) => {
+        this.products.set(products);
+        this.staff.set(staff);
+      },
       error: (err) => this.error.set(errorMessage(err)),
     });
   }

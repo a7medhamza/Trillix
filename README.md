@@ -168,8 +168,7 @@ dotnet run --project src/Trillix.Migration     # creates the database if needed,
 dotnet run --project src/Trillix.Api
 ```
 
-The API listens on `http://localhost:5215`. The legacy static admin UI is still served at
-`/Trillix/administration/login.html` until the Angular dashboard replaces it.
+The API listens on `http://localhost:5215`. The admin UI is the Angular `merchant-admin` app (see Frontend).
 
 **First admin account**: on its first successful run, `Trillix.Migration` calls `SuperAdminSeeder`
 (in Infrastructure), which creates the SuperAdmin from `SeedSuperAdmin:Email`, `SeedSuperAdmin:Password`
@@ -232,7 +231,7 @@ npm run start:storefront   # http://localhost:4300
 
 ## API overview
 
-All `/api/admin/*` routes require the **Admin** JWT policy unless noted.
+Auth routes are public; every other route needs a JWT and the policy noted with it.
 
 ### Auth
 
@@ -256,21 +255,20 @@ All `/api/admin/*` routes require the **Admin** JWT policy unless noted.
 - **Impersonation**: the *Enter* button in the tenant table. The token keeps the SuperAdmin's own `sub`, so everything he does is recorded under his name. The admin app keeps the platform token aside for *Back to platform*; a tenant token can never call the platform routes.
 - Slugs `login`, `tenants`, `api`, `media`, `admin` and `platform` are reserved because the admin app serves tenants at `/{slug}`.
 
-### Products (admin)
+### Products (**Tenant** policy)
+
+The catalog of the tenant in the caller's token. SKU and slug are unique per tenant; another tenant's product answers 404.
 
 | Method | Route | Description |
 |---|---|---|
-| `GET` | `/api/admin/products` | List products (with `images[]`), excludes soft-deleted |
-| `GET` | `/api/admin/products/{id}` | Single product with images |
-| `POST` | `/api/admin/products` | Create product |
-| `PUT` | `/api/admin/products/{id}` | Update catalog fields (name, slug, SKU, description, `isActive`, `isDeleted`), not price or stock |
-| `PATCH` | `/api/admin/products/{id}/inventory` | Update `price` and `stockQuantity` only |
-| `DELETE` | `/api/admin/products/{id}` | Soft delete |
-| `POST` | `/api/admin/products/{id}/images` | Upload image (`multipart/form-data`, field `file`, max 5 MB, JPG/PNG/WEBP) |
+| `GET` | `/api/tenant/products` | List products (with `images[]`), excludes soft-deleted |
+| `GET` | `/api/tenant/products/{id}` | Single product with images, description, `lastChangedAt` and `lastChangedBy` |
+| `POST` | `/api/tenant/products` | Create: `name`, `sku`, `price`, `stockQuantity`, `description`, `isActive`. The slug is made from the name |
+| `PUT` | `/api/tenant/products/{id}` | Update the same fields. The slug is kept, so storefront links stay stable |
+| `DELETE` | `/api/tenant/products/{id}` | Soft delete (its SKU stays taken) |
+| `POST` | `/api/tenant/products/{id}/images` | Upload image (`multipart/form-data`, field `file`, max 5 MB, JPG/PNG/WEBP) |
 
 Static product images: `/media/products/{fileName}`.
-
-These routes are single-tenant today; phase 2 scopes them to the signed-in merchant's tenant.
 
 ---
 

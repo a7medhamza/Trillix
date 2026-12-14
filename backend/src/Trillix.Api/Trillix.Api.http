@@ -3,11 +3,11 @@
 POST {{Trillix_HostAddress}}/api/admin/auth/login
 Content-Type: application/json
 
-{ "email": "admin@example.com", "password": "<your-seed-password>" }
+{ "email": "admin@example.com", "password": "<your-password>", "tenantSlug": "<tenant-slug>" }
 
 ###
 
-GET {{Trillix_HostAddress}}/api/admin/products
+GET {{Trillix_HostAddress}}/api/tenant/products
 Authorization: Bearer <accessToken>
 
 ###

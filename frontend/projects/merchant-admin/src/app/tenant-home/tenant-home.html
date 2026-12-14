@@ -10,7 +10,7 @@
     <p class="error" role="alert">{{ error() }}</p>
   } @else if (staff(); as list) {
     <section class="stats" aria-label="Today">
-      <div class="stat"><span class="label">Staff</span><span class="value">{{ list.length }}</span></div>
+      <div class="stat"><span class="label">Products</span><span class="value">{{ products().length }}</span></div>
       <div class="stat"><span class="label">Active staff</span><span class="value">{{ activeStaff() }}</span></div>
       <div class="stat"><span class="label">Deactivated staff</span><span class="value">{{ inactiveStaff() }}</span></div>
       <div class="stat">
@@ -24,12 +24,17 @@
       @if (tenant()?.isActive === false) {
         <p class="alert coral small">This store is inactive: its own staff cannot sign in.</p>
       }
+      @if (outOfStock() > 0) {
+        <a class="alert coral small" [routerLink]="['/', tenant()?.slug, 'products']">
+          <b>{{ outOfStock() }}</b><span>{{ outOfStock() === 1 ? 'product' : 'products' }} out of stock</span>
+        </a>
+      }
       @if (inactiveStaff() > 0) {
         <a class="alert violet small" [routerLink]="['/', tenant()?.slug, 'staff']">
           <b>{{ inactiveStaff() }}</b><span>deactivated staff {{ inactiveStaff() === 1 ? 'account' : 'accounts' }}</span>
         </a>
       }
-      @if (tenant()?.isActive !== false && inactiveStaff() === 0) {
+      @if (tenant()?.isActive !== false && inactiveStaff() === 0 && outOfStock() === 0) {
         <p class="small muted">Nothing needs your attention.</p>
       }
     </section>
