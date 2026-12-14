@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { superAdminGuard, tenantGuard } from './auth';
 import { Login } from './login/login';
+import { Products } from './products/products';
 import { Staff } from './staff/staff';
 import { TenantHome } from './tenant-home/tenant-home';
 import { TenantLayout } from './tenant-layout/tenant-layout';
@@ -20,6 +21,7 @@ export const routes: Routes = [
     children: [
       { path: '', component: TenantHome },
       { path: 'staff', component: Staff },
+      { path: 'products', component: Products },
     ],
   },
   { path: '**', redirectTo: 'tenants' },

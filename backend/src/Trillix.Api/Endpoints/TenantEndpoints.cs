@@ -17,27 +17,27 @@ public static class TenantEndpoints
 
         platform.MapPost("/", async (TenantCommand body, ClaimsPrincipal user, ITenantService tenants, CancellationToken ct) =>
         {
-            var result = await tenants.CreateAsync(body, StaffId(user), ct);
+            var result = await tenants.CreateAsync(body, user.StaffId(), ct);
             return result.Status == ResultStatus.Ok
                 ? Results.Created($"/api/platform/tenants/{result.Value!.Id}", result.Value)
                 : result.ToProblem();
         });
 
         platform.MapPut("/{id:guid}", async (Guid id, TenantCommand body, ClaimsPrincipal user, ITenantService tenants, CancellationToken ct) =>
-            (await tenants.UpdateAsync(id, body, StaffId(user), ct)).ToNoContent());
+            (await tenants.UpdateAsync(id, body, user.StaffId(), ct)).ToNoContent());
 
         platform.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, ITenantService tenants, CancellationToken ct) =>
-            (await tenants.DeleteAsync(id, StaffId(user), ct)).ToNoContent());
+            (await tenants.DeleteAsync(id, user.StaffId(), ct)).ToNoContent());
 
         // Impersonation: tokens that let the SuperAdmin work inside the tenant. Actions stay recorded under his own id.
         platform.MapPost("/{id:guid}/enter", async (Guid id, ClaimsPrincipal user, IAdminAuthService auth, CancellationToken ct) =>
-            await auth.EnterTenantAsync(StaffId(user), id, ct) is { } tokens
+            await auth.EnterTenantAsync(user.StaffId(), id, ct) is { } tokens
                 ? Results.Ok(tokens)
                 : Results.Problem("Tenant not found.", statusCode: StatusCodes.Status404NotFound));
 
         // The tenant the caller's token works in.
         app.MapGet("/api/tenant", async (ClaimsPrincipal user, ITenantService tenants, CancellationToken ct) =>
-                await tenants.GetAsync(Guid.Parse(user.FindFirstValue(TrillixClaims.TenantId)!), ct) is { } tenant
+                await tenants.GetAsync(user.TenantId(), ct) is { } tenant
                     ? Results.Ok(tenant)
                     : Results.Problem("Tenant not found.", statusCode: StatusCodes.Status404NotFound))
             .RequireAuthorization("Tenant");
@@ -46,28 +46,22 @@ public static class TenantEndpoints
         var staff = app.MapGroup("/api/tenant/staff").RequireAuthorization("Tenant");
 
         staff.MapGet("/", async (ClaimsPrincipal user, IStaffService service, CancellationToken ct) =>
-            Results.Ok(await service.ListAsync(TenantId(user), ct)));
+            Results.Ok(await service.ListAsync(user.TenantId(), ct)));
 
         staff.MapPost("/", async (StaffRequest body, ClaimsPrincipal user, IStaffService service, CancellationToken ct) =>
         {
-            var result = await service.CreateAsync(TenantId(user), body.ToCommand(), StaffId(user), ct);
+            var result = await service.CreateAsync(user.TenantId(), body.ToCommand(), user.StaffId(), ct);
             return result.Status == ResultStatus.Ok
                 ? Results.Created($"/api/tenant/staff/{result.Value!.Id}", result.Value)
                 : result.ToProblem();
         });
 
         staff.MapPut("/{id:guid}", async (Guid id, StaffRequest body, ClaimsPrincipal user, IStaffService service, CancellationToken ct) =>
-            (await service.UpdateAsync(TenantId(user), id, body.ToCommand(), StaffId(user), ct)).ToNoContent());
+            (await service.UpdateAsync(user.TenantId(), id, body.ToCommand(), user.StaffId(), ct)).ToNoContent());
 
         staff.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, IStaffService service, CancellationToken ct) =>
-            (await service.DeleteAsync(TenantId(user), id, StaffId(user), ct)).ToNoContent());
+            (await service.DeleteAsync(user.TenantId(), id, user.StaffId(), ct)).ToNoContent());
     }
-
-    private static Guid TenantId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(TrillixClaims.TenantId)!);
-
-    // The JWT "sub" claim holds the staff id; the bearer handler maps it to NameIdentifier.
-    private static Guid StaffId(ClaimsPrincipal user) =>
-        Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub")!);
 }
 
 // Public and top-level: the .NET 10 validation generator skips internal and nested types.

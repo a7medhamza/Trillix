@@ -5,17 +5,19 @@ namespace Trillix.Infrastructure.Persistence.Repositories;
 
 public class ProductRepository(AppDbContext db) : IProductRepository
 {
-    public Task<Product?> GetActiveAsync(Guid id, CancellationToken ct) =>
-        db.Products.FirstOrDefaultAsync(p => p.Id == id, ct);
+    public Task<Product?> GetAsync(Guid tenantId, Guid id, CancellationToken ct) =>
+        db.Products.FirstOrDefaultAsync(p => p.Id == id && p.TenantId == tenantId, ct);
 
-    public Task<Product?> GetWithImagesAsync(Guid id, CancellationToken ct) =>
-        db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id, ct);
+    public Task<Product?> GetWithImagesAsync(Guid tenantId, Guid id, CancellationToken ct) =>
+        db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id && p.TenantId == tenantId, ct);
 
-    public Task<bool> SkuExistsAsync(string sku, Guid? excludeId, CancellationToken ct) =>
-        db.Products.IgnoreQueryFilters().AnyAsync(p => p.Sku == sku && (!excludeId.HasValue || p.Id != excludeId), ct);
+    public Task<bool> SkuExistsAsync(Guid tenantId, string sku, Guid? excludeId, CancellationToken ct) =>
+        db.Products.IgnoreQueryFilters().AnyAsync(p =>
+            p.TenantId == tenantId && p.Sku == sku && (!excludeId.HasValue || p.Id != excludeId), ct);
 
-    public Task<bool> SlugExistsAsync(string slug, Guid? excludeId, CancellationToken ct) =>
-        db.Products.IgnoreQueryFilters().AnyAsync(p => p.Slug == slug && (!excludeId.HasValue || p.Id != excludeId), ct);
+    public Task<bool> SlugExistsAsync(Guid tenantId, string slug, Guid? excludeId, CancellationToken ct) =>
+        db.Products.IgnoreQueryFilters().AnyAsync(p =>
+            p.TenantId == tenantId && p.Slug == slug && (!excludeId.HasValue || p.Id != excludeId), ct);
 
     public void Add(Product product) => db.Products.Add(product);
 

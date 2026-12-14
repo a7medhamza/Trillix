@@ -1,0 +1,58 @@
+// Status tabs with an underline on the current one.
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-21);
+  border-bottom: 1px solid var(--color-border);
+
+  button {
+    min-height: 0;
+    padding: var(--space-8) 0;
+    border-radius: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font-weight: 400;
+
+    &.current {
+      color: var(--color-primary);
+      font-weight: 600;
+      box-shadow: inset 0 -3px 0 var(--color-primary);
+    }
+  }
+}
+
+.name { font: var(--text-small); font-weight: 600; }
+.num { text-align: right; }
+td.out { color: var(--color-danger); font-weight: 600; }
+
+.photo {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-8);
+  background: var(--color-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-21);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-13);
+  align-items: end;
+}
