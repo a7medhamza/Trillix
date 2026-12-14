@@ -17,9 +17,48 @@
   --color-violet:     light-dark(#542d73, #ca9af5); // 10.5:1 |  8.9:1
   --color-amber:      light-dark(#563f01, #daab3b); // 10.0:1 |  9.3:1
 
+  // Back-office design (Admin back-office design.html). Light values are the design's; it has no dark mode, so the
+  // dark values are the matching steps of the same scales (primary-700, neutral-700, …).
+  --color-surface:        light-dark(#e7edf5, #1b1f24); // sidebar, table header, cards on white
+  --color-border:         light-dark(#cad0d7, #3f4349); // table and panel lines
+  --color-control-border: light-dark(#3f4349, #81868d); // inputs and secondary buttons
+  --color-nav-active:     light-dark(#cfe3fe, #001d42); // current sidebar item
+  --color-primary-soft:   light-dark(#e1eeff, #001d42); // tints behind pills and avatars
+  --color-violet-soft:    light-dark(#f3e7ff, #2a0e3e);
+  --color-teal-soft:      light-dark(#b5ffe4, #00251b);
+  --color-amber-soft:     light-dark(#ffeac1, #291c00);
+  --color-coral-soft:     light-dark(#ffe6e1, #3e0500);
+  --color-neutral-soft:   light-dark(#dce2e9, #1b1f24);
+  --color-hover:          light-dark(#001d42, #afd2ff); // links on hover
+
+  // Platform console header: dark in both modes, so the SuperAdmin always sees where he is.
+  --color-console-bg: #070b0f;
+  --color-console-text: #e7edf5;
+  --color-console-muted: #adb3ba;
+  --color-console-logo: #7db5fd;
+  --color-console-badge: #daab3b;
+
+  // Spacing and radii (Fibonacci, as in the design) and type scale.
+  --space-3: 3px;
+  --space-5: 5px;
+  --space-8: 8px;
+  --space-13: 13px;
+  --space-21: 21px;
+  --space-34: 34px;
+  --space-55: 55px;
+  --radius-3: 3px;
+  --radius-5: 5px;
+  --radius-8: 8px;
+  --radius-pill: 9999px;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-small: 400 13px/21px var(--font-sans);
+  --text-body: 400 16px/26px var(--font-sans);
+  --text-h3: 600 21px/34px var(--font-sans);
+  --text-h2: 600 26px/34px var(--font-sans);
+  --control-height: 44px;
+
   // Derived from the palette above
-  --color-page: color-mix(in srgb, var(--color-text) 4%, var(--color-bg)); // page behind the cards
-  --color-border: color-mix(in srgb, var(--color-text) 15%, var(--color-bg));
+  --color-page: var(--color-surface); // page behind the white panels
   --color-on-primary: var(--color-bg); // text on a primary-coloured button
   --color-danger: var(--color-coral);
   --color-success: var(--color-teal);

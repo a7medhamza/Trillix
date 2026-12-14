@@ -1,4 +1,13 @@
-// Name, email, password, active, submit, cancel. minmax(0, …) lets the inputs shrink in a narrow window.
-form.row {
-  grid-template-columns: repeat(3, minmax(0, 2fr)) auto auto auto;
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.name { font: var(--text-small); font-weight: 600; }
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-21);
 }

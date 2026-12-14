@@ -3,11 +3,12 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService, errorMessage } from '../auth';
+import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
 /** The platform login (/login, SuperAdmins only) and each tenant's own login (/{slug}/login). */
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, ThemeToggle],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

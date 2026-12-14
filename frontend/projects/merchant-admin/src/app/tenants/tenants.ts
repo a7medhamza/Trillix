@@ -1,9 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, errorMessage } from '../auth';
+import { initials } from '../initials';
+import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
 interface Tenant {
   id: string;
@@ -16,9 +18,10 @@ interface Tenant {
 
 const API = '/api/platform/tenants';
 
+/** The SuperAdmin's platform console at /tenants. */
 @Component({
   selector: 'app-tenants',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, ThemeToggle],
   templateUrl: './tenants.html',
   styleUrl: './tenants.scss',
 })
@@ -27,12 +30,31 @@ export class Tenants implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly userName = this.auth.claims().name ?? '';
+  protected readonly userInitials = initials(this.userName);
+  /** Where a tenant's administration lives: this site, then /{slug}. */
+  protected readonly origin = location.host;
+
   protected readonly tenants = signal<Tenant[]>([]);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
+  protected readonly search = signal('');
+  protected readonly statusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  protected readonly visible = computed(() => {
+    const q = this.search().trim().toLowerCase();
+    const status = this.statusFilter();
+    return this.tenants().filter(
+      (t) => (status === 'all' || t.isActive === (status === 'active')) && (!q || t.name.toLowerCase().includes(q) || t.slug.includes(q)),
+    );
+  });
+  protected readonly activeCount = computed(() => this.tenants().filter((t) => t.isActive).length);
+
+  /** The drawer is open when adding (editingId null) or editing. */
+  protected readonly drawerOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
+  protected readonly editingName = signal('');
   protected readonly name = signal('');
   protected readonly slug = signal('');
   protected readonly isActive = signal(true);
@@ -54,19 +76,19 @@ export class Tenants implements OnInit {
     });
   }
 
-  edit(t: Tenant): void {
-    this.editingId.set(t.id);
-    this.name.set(t.name);
-    this.slug.set(t.slug);
-    this.isActive.set(t.isActive);
-    this.error.set('');
+  add(): void {
+    this.open(null, '', '', true);
   }
 
-  resetForm(): void {
+  edit(t: Tenant): void {
+    this.open(t.id, t.name, t.slug, t.isActive);
+    this.editingName.set(t.name);
+  }
+
+  close(): void {
+    this.drawerOpen.set(false);
     this.editingId.set(null);
-    this.name.set('');
-    this.slug.set('');
-    this.isActive.set(true);
+    this.error.set('');
   }
 
   save(): void {
@@ -79,13 +101,25 @@ export class Tenants implements OnInit {
     request.subscribe({
       next: () => {
         this.busy.set(false);
-        this.resetForm();
+        this.close();
         this.load();
       },
       error: (err) => {
         this.busy.set(false);
         this.error.set(errorMessage(err));
       },
+    });
+  }
+
+  remove(): void {
+    const id = this.editingId();
+    if (!id || !confirm(`Delete tenant "${this.editingName()}"? Its address cannot be reused afterwards.`)) return;
+    this.http.delete(`${API}/${id}`).subscribe({
+      next: () => {
+        this.close();
+        this.load();
+      },
+      error: (err) => this.error.set(errorMessage(err)),
     });
   }
 
@@ -101,19 +135,17 @@ export class Tenants implements OnInit {
     });
   }
 
-  remove(t: Tenant): void {
-    if (!confirm(`Delete tenant "${t.name}"? Its slug cannot be reused afterwards.`)) return;
-    this.http.delete(`${API}/${t.id}`).subscribe({
-      next: () => {
-        if (this.editingId() === t.id) this.resetForm();
-        this.load();
-      },
-      error: (err) => this.error.set(errorMessage(err)),
-    });
-  }
-
   logout(): void {
     this.auth.logout();
     this.router.navigate(['/login']);
+  }
+
+  private open(id: string | null, name: string, slug: string, isActive: boolean): void {
+    this.editingId.set(id);
+    this.name.set(name);
+    this.slug.set(slug);
+    this.isActive.set(isActive);
+    this.error.set('');
+    this.drawerOpen.set(true);
   }
 }

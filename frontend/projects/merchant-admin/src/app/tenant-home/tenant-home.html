@@ -1,23 +1,39 @@
-@if (impersonating) {
-  <p class="impersonation" role="status">
-    You are working inside this tenant as SuperAdmin <strong>{{ user.name }}</strong>. Changes are recorded under your name.
-    <button class="link" (click)="backToPlatform()">Back to platform</button>
-  </p>
-}
+<main class="main">
+  <header class="page-header">
+    <div>
+      <h1>{{ greeting }}, {{ firstName }}</h1>
+      <span class="small muted">{{ today | date: 'EEEE d MMMM' }} · {{ tenant()?.name }}</span>
+    </div>
+  </header>
 
-<header class="bar">
-  <h1>{{ tenant()?.name ?? slug }}</h1>
-  <button class="link" (click)="logout()">Sign out</button>
-</header>
-
-<main class="card">
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
+  } @else if (staff(); as list) {
+    <section class="stats" aria-label="Today">
+      <div class="stat"><span class="label">Staff</span><span class="value">{{ list.length }}</span></div>
+      <div class="stat"><span class="label">Active staff</span><span class="value">{{ activeStaff() }}</span></div>
+      <div class="stat"><span class="label">Deactivated staff</span><span class="value">{{ inactiveStaff() }}</span></div>
+      <div class="stat">
+        <span class="label">Store status</span>
+        <span class="value">{{ tenant()?.isActive === false ? 'Inactive' : 'Active' }}</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Needs your attention</h2>
+      @if (tenant()?.isActive === false) {
+        <p class="alert coral small">This store is inactive: its own staff cannot sign in.</p>
+      }
+      @if (inactiveStaff() > 0) {
+        <a class="alert violet small" [routerLink]="['/', tenant()?.slug, 'staff']">
+          <b>{{ inactiveStaff() }}</b><span>deactivated staff {{ inactiveStaff() === 1 ? 'account' : 'accounts' }}</span>
+        </a>
+      }
+      @if (tenant()?.isActive !== false && inactiveStaff() === 0) {
+        <p class="small muted">Nothing needs your attention.</p>
+      }
+    </section>
   } @else {
-    <p>Signed in as <strong>{{ user.name }}</strong> ({{ user.role }}).</p>
-    @if (tenant() && !tenant()!.isActive) {
-      <p class="muted">This tenant is inactive: its own staff cannot sign in.</p>
-    }
-    <nav><a [routerLink]="['/', slug, 'staff']">Manage staff</a></nav>
+    <p class="muted">Loading…</p>
   }
 </main>

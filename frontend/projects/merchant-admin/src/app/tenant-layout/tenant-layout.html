@@ -1,0 +1,41 @@
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <a class="brand" [routerLink]="['/', slug]">
+      <span class="logo" aria-hidden="true">{{ logo() }}</span>
+      <span>{{ tenant()?.name ?? slug }}</span>
+    </a>
+
+    <div class="group">
+      <div class="group-label">Overview</div>
+      <a [routerLink]="['/', slug]" routerLinkActive="current" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Dashboard</a>
+    </div>
+    <div class="group">
+      <div class="group-label">People</div>
+      <a [routerLink]="['/', slug, 'staff']" routerLinkActive="current" ariaCurrentWhenActive="page">Staff</a>
+    </div>
+
+    <div class="account">
+      <div class="who">
+        <span class="avatar" aria-hidden="true">{{ userInitials }}</span>
+        <div class="small">
+          <div class="name">{{ user.name }}</div>
+          <div class="muted">{{ user.role }}</div>
+        </div>
+      </div>
+      <div class="account-actions">
+        <app-theme-toggle />
+        <button class="link" (click)="logout()">Sign out</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="column">
+    @if (impersonating) {
+      <p class="impersonation small" role="status">
+        <span>You are working inside this tenant as SuperAdmin <strong>{{ user.name }}</strong>. Changes are recorded under your name.</span>
+        <button class="link" (click)="backToPlatform()">Back to platform</button>
+      </p>
+    }
+    <router-outlet />
+  </div>
+</div>

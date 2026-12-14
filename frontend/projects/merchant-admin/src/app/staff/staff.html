@@ -1,48 +1,90 @@
-<header class="bar">
-  <h1>Staff</h1>
-  <a [routerLink]="['/', slug]">Back to {{ slug }}</a>
-</header>
+<main class="main">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">People</span>
+      <h1>Staff <span class="count">· {{ staff().length }} {{ staff().length === 1 ? 'person' : 'people' }}</span></h1>
+    </div>
+    <button type="button" (click)="add()">+ Add staff</button>
+  </header>
 
-<main class="card">
-  <h2>{{ editingId() ? 'Edit staff member' : 'Add staff member' }}</h2>
-  <form class="row" (ngSubmit)="save()">
-    <label>Full name <input name="fullName" [(ngModel)]="fullName" required maxlength="200" /></label>
-    <label>Email <input type="email" name="email" [(ngModel)]="email" required maxlength="256" autocomplete="off" /></label>
-    <label>Password
-      <input type="password" name="password" [(ngModel)]="password" [required]="!editingId()" minlength="12" maxlength="256"
-             autocomplete="new-password" [placeholder]="editingId() ? 'Leave empty to keep' : 'At least 12 characters'" />
+  <div class="toolbar" role="toolbar" aria-label="Filters">
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input type="search" placeholder="Search by name or email" aria-label="Search staff" [ngModel]="search()" (ngModelChange)="search.set($event)" />
     </label>
-    <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active</label>
-    <button type="submit" [disabled]="busy()">{{ editingId() ? 'Save' : 'Add' }}</button>
-    @if (editingId()) { <button type="button" class="link" (click)="resetForm()">Cancel</button> }
-  </form>
-  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-</main>
+    <label class="filter small muted">Status
+      <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+        <option value="all">All</option>
+        <option value="active">Active</option>
+        <option value="inactive">Deactivated</option>
+      </select>
+    </label>
+  </div>
 
-<main class="card">
   @if (loading()) {
     <p class="muted">Loading…</p>
   } @else if (staff().length === 0) {
-    <p class="muted">No staff yet.</p>
+    <p class="muted">No staff yet. Add the first person with <b>+ Add staff</b>.</p>
   } @else {
-    <table>
-      <thead>
-        <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr>
-      </thead>
-      <tbody>
-        @for (s of staff(); track s.id) {
-          <tr>
-            <td>{{ s.fullName }}</td>
-            <td>{{ s.email }}</td>
-            <td>{{ s.role }}</td>
-            <td><span class="badge" [class.off]="!s.isActive">{{ s.isActive ? 'Active' : 'Inactive' }}</span></td>
-            <td class="actions">
-              <button class="link" (click)="edit(s)" [attr.aria-label]="'Edit ' + s.fullName">Edit</button>
-              <button class="link danger" (click)="remove(s)" [attr.aria-label]="'Delete ' + s.fullName">Delete</button>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+    <div class="table-frame">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Added</th></tr>
+        </thead>
+        <tbody>
+          @for (s of visible(); track s.id) {
+            <tr [class.selected]="editingId() === s.id">
+              <th scope="row">
+                <div class="who">
+                  <span class="avatar" aria-hidden="true">{{ initials(s.fullName) }}</span>
+                  <div>
+                    <button type="button" class="link name" (click)="edit(s)" [attr.aria-label]="'Edit ' + s.fullName">{{ s.fullName }}</button>
+                    <div class="muted">{{ s.email }}</div>
+                  </div>
+                </div>
+              </th>
+              <td><span class="pill">{{ s.role }}</span></td>
+              <td><span class="status" [class.off]="!s.isActive">{{ s.isActive ? 'Active' : 'Deactivated' }}</span></td>
+              <td>{{ s.createdAt | date: 'MMM y' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="muted">No staff match these filters.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <span class="small muted">Showing {{ visible().length }} of {{ staff().length }}</span>
   }
+  @if (error() && !drawerOpen()) { <p class="error" role="alert">{{ error() }}</p> }
 </main>
+
+@if (drawerOpen()) {
+  <aside class="drawer" [attr.aria-label]="editingId() ? 'Edit staff member' : 'Add staff member'">
+    <div class="drawer-head">
+      <h2>{{ editingId() ? 'Edit · ' + editingName() : 'Add staff member' }}</h2>
+      <button type="button" class="close" aria-label="Close" (click)="close()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+
+    <form (ngSubmit)="save()">
+      <label class="field">Full name <input name="fullName" [(ngModel)]="fullName" required maxlength="200" /></label>
+      <label class="field">Email <input type="email" name="email" [(ngModel)]="email" required maxlength="256" autocomplete="off" /></label>
+      <label class="field">Password
+        <input type="password" name="password" [(ngModel)]="password" [required]="!editingId()" minlength="12" maxlength="256"
+               autocomplete="new-password" [placeholder]="editingId() ? 'Leave empty to keep' : 'At least 12 characters'" />
+      </label>
+      <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active: can sign in</label>
+
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+      <div class="drawer-actions">
+        <button type="button" class="secondary" (click)="close()">Cancel</button>
+        <button type="submit" [disabled]="busy()">{{ editingId() ? 'Save changes' : 'Add staff' }}</button>
+      </div>
+      @if (editingId()) {
+        <button type="button" class="secondary danger" (click)="remove()">Delete staff member</button>
+      }
+    </form>
+  </aside>
+}

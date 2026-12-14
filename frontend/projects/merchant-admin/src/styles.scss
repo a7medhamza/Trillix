@@ -1,56 +1,312 @@
-// Styles shared by every page. Colours come from styles/theme.scss; page-specific styles live next to each component.
+// Building blocks shared by every page, after the back-office design. Values come from styles/theme.scss;
+// layout that belongs to one page lives next to its component.
 
 :root {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: var(--text-body);
   color: var(--color-text);
   background: var(--color-page);
 }
 
-body { margin: 0; padding: 24px; }
-h1, h2 { margin: 0 0 12px; }
-h2 { font-size: 1.1rem; }
-code { font-size: 0.9rem; }
+body { margin: 0; }
+h1, h2, h3, p { margin: 0; }
+h1 { font: var(--text-h2); }
+h2 { font: var(--text-h3); }
+code { font-size: 13px; }
 a { color: var(--color-primary); }
-
-.card {
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 20px;
-  margin: 0 auto 16px;
-  max-width: 960px;
-}
+a:hover { color: var(--color-hover); }
 
 .muted { color: var(--color-text-muted); }
-.error { color: var(--color-danger); margin: 12px 0 0; }
+.small { font: var(--text-small); }
+.error { color: var(--color-danger); font: var(--text-small); }
 
-form { display: grid; gap: 12px; }
-label { display: grid; gap: 4px; font-size: 0.9rem; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
-input:not([type='checkbox']) {
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  font: inherit;
-  color: inherit;
-  background: var(--color-bg);
-}
-input[type='checkbox'] { accent-color: var(--color-primary); }
-
-input:focus-visible,
-button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
-
+// Buttons: primary (default), secondary (outlined), link, danger.
 button {
-  padding: 8px 16px;
+  min-height: var(--control-height);
+  padding: 0 var(--space-21);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-5);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 
   &:disabled { opacity: 0.6; cursor: default; }
 
-  &.link { background: none; color: var(--color-primary); padding: 4px 8px; }
+  &.secondary {
+    border: 1px solid var(--color-control-border);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-weight: 400;
+  }
+
+  &.link {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    color: var(--color-primary);
+    font: var(--text-small);
+    font-weight: 600;
+  }
+
   &.danger { color: var(--color-danger); }
+  &.secondary.danger { border-color: var(--color-danger); }
+}
+
+// Form field: label above a 44px control.
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  font: var(--text-small);
+  font-weight: 600;
+
+  input {
+    min-height: var(--control-height);
+    padding: 0 var(--space-13);
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius-5);
+    font: var(--text-body);
+    color: var(--color-text);
+    background: var(--color-bg);
+    box-sizing: border-box;
+    width: 100%;
+  }
+}
+
+// Checkbox in a bordered box.
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--control-height);
+  padding: 0 var(--space-13);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-5);
+  font: var(--text-small);
+  box-sizing: border-box;
+
+  input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary); }
+}
+
+select {
+  min-height: var(--control-height);
+  padding: 0 var(--space-8);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-5);
+  font: var(--text-small);
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+// Search box with a magnifier icon.
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--control-height);
+  padding: 0 var(--space-13);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-5);
+  flex: 1 1 240px;
+  max-width: 360px;
+  box-sizing: border-box;
+
+  svg { stroke: var(--color-text-muted); flex-shrink: 0; }
+
+  input {
+    border: 0;
+    outline: 0;
+    font: var(--text-small);
+    flex: 1;
+    min-width: 0;
+    color: var(--color-text);
+    background: transparent;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+}
+
+// Page title block: small section name over the h1, actions on the right.
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-13);
+  align-items: flex-end;
+  justify-content: space-between;
+
+  .eyebrow { font: var(--text-small); color: var(--color-text-muted); }
+  .count { font: var(--text-body); color: var(--color-text-muted); }
+}
+
+// Data table in a rounded frame.
+.table-frame {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--text-small);
+
+  th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    padding: var(--space-8) var(--space-13);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  td, tbody th {
+    padding: var(--space-13);
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: middle;
+    background: var(--color-bg);
+    font-weight: 400;
+    color: var(--color-text);
+  }
+
+  tbody tr:last-child > * { border-bottom: 0; }
+  tr.selected > * { background: var(--color-primary-soft); }
+  .actions { text-align: right; white-space: nowrap; }
+  .actions button + button { margin-left: var(--space-13); }
+}
+
+// Name cell: avatar, bold name, grey second line.
+.who {
+  display: flex;
+  gap: var(--space-13);
+  align-items: center;
+
+  .name { font-weight: 600; }
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  background: var(--color-violet-soft);
+  color: var(--color-violet);
+}
+
+// Tag such as a role.
+.pill {
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-3);
+  font: var(--text-small);
+  font-weight: 600;
+  background: var(--color-violet-soft);
+  color: var(--color-violet);
+
+  &.amber { background: var(--color-amber-soft); color: var(--color-amber); }
+}
+
+// Status text with a shape, so it does not rely on colour alone: ● active, ○ off.
+.status {
+  font-weight: 600;
+  color: var(--color-success);
+
+  &::before { content: '● '; }
+  &.off { color: var(--color-text-muted); &::before { content: '○ '; } }
+}
+
+// Number cards (KPIs).
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-13);
+}
+
+.stat {
+  background: var(--color-surface);
+  border-radius: var(--radius-8);
+  padding: var(--space-13) var(--space-21);
+  display: flex;
+  flex-direction: column;
+
+  .label { font: var(--text-small); color: var(--color-text-muted); }
+  .value { font: var(--text-h2); font-weight: 700; }
+}
+
+// White content area next to the sidebar, with an optional drawer on the right.
+.content {
+  flex: 999 1 560px;
+  min-width: 0;
+  background: var(--color-bg);
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 520px;
+  min-width: 0;
+  padding: var(--space-34);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-21);
+  box-sizing: border-box;
+}
+
+// Right-hand edit drawer: keeps the list in view.
+.drawer {
+  flex: 1 1 340px;
+  max-width: 440px;
+  box-sizing: border-box;
+  padding: var(--space-34);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-21);
+
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; }
+  .drawer-actions { display: flex; gap: var(--space-8); }
+  .drawer-actions button { flex: 1; white-space: nowrap; }
+
+  .close {
+    width: var(--control-height);
+    padding: 0;
+    background: transparent;
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    svg { stroke: currentColor; }
+  }
+}
+
+// Sidebar layout: the sidebar on the surface colour, the page in a white column.
+.shell {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+  background: var(--color-surface);
+}
+
+.column {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+
+  > .content { flex: 1 1 auto; }
 }

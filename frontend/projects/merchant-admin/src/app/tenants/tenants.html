@@ -1,47 +1,119 @@
-<header class="bar">
-  <h1>Tenants</h1>
-  <button class="link" (click)="logout()">Sign out</button>
-</header>
+<div class="console">
+  <header class="console-bar">
+    <div class="console-title">
+      <span class="console-logo" aria-hidden="true">P</span>
+      <b>Platform console</b>
+      <span class="badge">SUPER ADMIN</span>
+    </div>
+    <div class="console-account small">
+      <span>Changes here affect every tenant</span>
+      <app-theme-toggle />
+      <span class="avatar console-avatar" [attr.title]="userName" aria-hidden="true">{{ userInitials }}</span>
+      <button class="link" (click)="logout()">Sign out</button>
+    </div>
+  </header>
 
-<main class="card">
-  <h2>{{ editingId() ? 'Edit tenant' : 'Add tenant' }}</h2>
-  <form class="row" (ngSubmit)="save()">
-    <label>Name <input name="name" [(ngModel)]="name" required maxlength="200" /></label>
-    <label>Slug (subdomain) <input name="slug" [(ngModel)]="slug" required maxlength="63" placeholder="my-shop" /></label>
-    <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active</label>
-    <button type="submit" [disabled]="busy()">{{ editingId() ? 'Save' : 'Add' }}</button>
-    @if (editingId()) { <button type="button" class="link" (click)="resetForm()">Cancel</button> }
-  </form>
-  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-</main>
+  <div class="shell">
+    <nav class="platform-nav" aria-label="Platform">
+      <a class="current" aria-current="page">Tenants</a>
+    </nav>
 
-<main class="card">
-  @if (loading()) {
-    <p class="muted">Loading…</p>
-  } @else if (tenants().length === 0) {
-    <p class="muted">No tenants yet.</p>
-  } @else {
-    <table>
-      <thead>
-        <tr><th>Name</th><th>Slug</th><th>Status</th><th>Created</th><th></th></tr>
-      </thead>
-      <tbody>
-        @for (t of tenants(); track t.id) {
-          <tr>
-            <td>{{ t.name }}</td>
-            <td><code>{{ t.slug }}</code></td>
-            <td>
-              <span class="badge" [class.off]="!t.isActive">{{ t.isActive ? 'Active' : 'Inactive' }}</span>
-            </td>
-            <td>{{ t.createdAt | date: 'medium' }}</td>
-            <td class="actions">
-              <button class="link" (click)="enter(t)" [attr.aria-label]="'Enter ' + t.name">Enter</button>
-              <button class="link" (click)="edit(t)">Edit</button>
-              <button class="link danger" (click)="remove(t)">Delete</button>
-            </td>
-          </tr>
+    <div class="content">
+      <main class="main">
+        <header class="page-header">
+          <div>
+            <span class="eyebrow">Platform</span>
+            <h1>Tenants <span class="count">· {{ tenants().length }}</span></h1>
+          </div>
+          <button type="button" (click)="add()">+ Add tenant</button>
+        </header>
+
+        <section class="stats" aria-label="Tenant totals">
+          <div class="stat"><span class="label">Active</span><span class="value">{{ activeCount() }}</span></div>
+          <div class="stat"><span class="label">Inactive</span><span class="value">{{ tenants().length - activeCount() }}</span></div>
+          <div class="stat"><span class="label">Total</span><span class="value">{{ tenants().length }}</span></div>
+        </section>
+
+        <div class="toolbar">
+          <label class="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input type="search" placeholder="Search tenant or address" aria-label="Search tenants" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+          </label>
+          <select aria-label="Status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+
+        @if (loading()) {
+          <p class="muted">Loading…</p>
+        } @else if (tenants().length === 0) {
+          <p class="muted">No tenants yet. Add the first one with <b>+ Add tenant</b>.</p>
+        } @else {
+          <div class="table-frame">
+            <table class="table">
+              <thead>
+                <tr><th scope="col">Tenant</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col" class="actions">Actions</th></tr>
+              </thead>
+              <tbody>
+                @for (t of visible(); track t.id) {
+                  <tr [class.selected]="editingId() === t.id">
+                    <th scope="row">
+                      <button type="button" class="link" (click)="edit(t)" [attr.aria-label]="'Edit ' + t.name">{{ t.name }}</button>
+                      <div class="muted">{{ origin }}/{{ t.slug }}</div>
+                    </th>
+                    <td><span class="status" [class.off]="!t.isActive">{{ t.isActive ? 'Active' : 'Inactive' }}</span></td>
+                    <td>{{ t.createdAt | date: 'MMM y' }}</td>
+                    <td class="actions">
+                      <button type="button" class="link" (click)="enter(t)" [attr.aria-label]="'Enter ' + t.name">Enter</button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="muted">No tenants match these filters.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <span class="small muted">Showing {{ visible().length }} of {{ tenants().length }}</span>
         }
-      </tbody>
-    </table>
-  }
-</main>
+        @if (error() && !drawerOpen()) { <p class="error" role="alert">{{ error() }}</p> }
+      </main>
+
+      @if (drawerOpen()) {
+        <aside class="drawer" [attr.aria-label]="editingId() ? 'Edit tenant' : 'Add tenant'">
+          <div class="drawer-head">
+            <h2>{{ editingId() ? 'Edit · ' + editingName() : 'Add tenant' }}</h2>
+            <button type="button" class="close" aria-label="Close" (click)="close()">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+
+          <form (ngSubmit)="save()">
+            <label class="field">Company name <input name="name" [(ngModel)]="name" required maxlength="200" /></label>
+            <label class="field">Address
+              <span class="address">
+                <span class="prefix">{{ origin }}/</span>
+                <input name="slug" [(ngModel)]="slug" required maxlength="63" placeholder="my-shop" aria-describedby="slug-hint" />
+              </span>
+              <span id="slug-hint" class="hint">Lowercase letters, digits and hyphens. Each address can only be used once.</span>
+            </label>
+            <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active: its staff can sign in</label>
+
+            @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+            <div class="drawer-actions">
+              <button type="button" class="secondary" (click)="close()">Cancel</button>
+              <button type="submit" [disabled]="busy()">{{ editingId() ? 'Save changes' : 'Create tenant' }}</button>
+            </div>
+            @if (editingId()) {
+              <button type="button" class="secondary danger" (click)="remove()">Delete tenant</button>
+            } @else {
+              <p class="small muted">Creates an empty workspace. Then use <b>Enter</b> to add its first admin on its Staff page.</p>
+            }
+          </form>
+        </aside>
+      }
+    </div>
+  </div>
+</div>

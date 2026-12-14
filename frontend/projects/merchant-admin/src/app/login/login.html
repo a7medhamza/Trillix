@@ -1,22 +1,28 @@
-<main class="card narrow">
-  @if (slug) {
-    <h1>{{ slug }}</h1>
-    <p class="muted">Sign in to this store's administration</p>
-  } @else {
-    <h1>Trillix platform</h1>
-    <p class="muted">Sign in as SuperAdmin</p>
-  }
+<div class="login-page">
+  <div class="corner"><app-theme-toggle /></div>
+  <main class="login-card">
+    <span class="logo" aria-hidden="true">{{ slug ? slug[0].toUpperCase() : 'P' }}</span>
+    <div>
+      @if (slug) {
+        <h1>{{ slug }}</h1>
+        <p class="small muted">Sign in to this store's administration</p>
+      } @else {
+        <h1>Trillix platform</h1>
+        <p class="small muted">Sign in as SuperAdmin</p>
+      }
+    </div>
 
-  <form (ngSubmit)="submit()">
-    <label>Email
-      <input type="email" name="email" [(ngModel)]="email" required autocomplete="username" />
-    </label>
-    <label>Password
-      <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" />
-    </label>
+    <form (ngSubmit)="submit()">
+      <label class="field">Email
+        <input type="email" name="email" [(ngModel)]="email" required autocomplete="username" />
+      </label>
+      <label class="field">Password
+        <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" />
+      </label>
 
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
-    <button type="submit" [disabled]="busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
-  </form>
-</main>
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
+    </form>
+  </main>
+</div>

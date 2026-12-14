@@ -1,8 +1,9 @@
+import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
 import { errorMessage } from '../auth';
+import { initials } from '../initials';
 
 interface StaffMember {
   id: string;
@@ -13,27 +14,42 @@ interface StaffMember {
   createdAt: string;
 }
 
-// The server takes the tenant from the token, so the slug is only for links.
+// The server takes the tenant from the token.
 const API = '/api/tenant/staff';
 
-/** The staff of one tenant, at /{slug}/staff. */
+/** The staff of one tenant, at /{slug}/staff: a list, and a drawer to add or edit. */
 @Component({
   selector: 'app-staff',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, DatePipe],
   templateUrl: './staff.html',
-  // Same table, badge and bar look as the platform's tenant table.
-  styleUrls: ['../tenants/tenants.scss', './staff.scss'],
+  styleUrl: './staff.scss',
+  host: { class: 'content' },
 })
 export class Staff implements OnInit {
   private readonly http = inject(HttpClient);
+  protected readonly initials = initials;
 
-  protected readonly slug = inject(ActivatedRoute).snapshot.paramMap.get('slug')!;
   protected readonly staff = signal<StaffMember[]>([]);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
+  protected readonly search = signal('');
+  protected readonly statusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  protected readonly visible = computed(() => {
+    const q = this.search().trim().toLowerCase();
+    const status = this.statusFilter();
+    return this.staff().filter(
+      (s) =>
+        (status === 'all' || s.isActive === (status === 'active')) &&
+        (!q || s.fullName.toLowerCase().includes(q) || s.email.includes(q)),
+    );
+  });
+
+  /** The drawer is open when adding (editingId null) or editing. */
+  protected readonly drawerOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
+  protected readonly editingName = signal('');
   protected readonly fullName = signal('');
   protected readonly email = signal('');
   protected readonly password = signal('');
@@ -56,21 +72,19 @@ export class Staff implements OnInit {
     });
   }
 
-  edit(s: StaffMember): void {
-    this.editingId.set(s.id);
-    this.fullName.set(s.fullName);
-    this.email.set(s.email);
-    this.password.set('');
-    this.isActive.set(s.isActive);
-    this.error.set('');
+  add(): void {
+    this.open(null, '', '', true);
   }
 
-  resetForm(): void {
+  edit(s: StaffMember): void {
+    this.open(s.id, s.fullName, s.email, s.isActive);
+    this.editingName.set(s.fullName);
+  }
+
+  close(): void {
+    this.drawerOpen.set(false);
     this.editingId.set(null);
-    this.fullName.set('');
-    this.email.set('');
-    this.password.set('');
-    this.isActive.set(true);
+    this.error.set('');
   }
 
   save(): void {
@@ -83,7 +97,7 @@ export class Staff implements OnInit {
     request.subscribe({
       next: () => {
         this.busy.set(false);
-        this.resetForm();
+        this.close();
         this.load();
       },
       error: (err) => {
@@ -93,14 +107,25 @@ export class Staff implements OnInit {
     });
   }
 
-  remove(s: StaffMember): void {
-    if (!confirm(`Delete ${s.fullName}? They will no longer be able to sign in.`)) return;
-    this.http.delete(`${API}/${s.id}`).subscribe({
+  remove(): void {
+    const id = this.editingId();
+    if (!id || !confirm(`Delete ${this.editingName()}? They will no longer be able to sign in.`)) return;
+    this.http.delete(`${API}/${id}`).subscribe({
       next: () => {
-        if (this.editingId() === s.id) this.resetForm();
+        this.close();
         this.load();
       },
       error: (err) => this.error.set(errorMessage(err)),
     });
+  }
+
+  private open(id: string | null, fullName: string, email: string, isActive: boolean): void {
+    this.editingId.set(id);
+    this.fullName.set(fullName);
+    this.email.set(email);
+    this.password.set('');
+    this.isActive.set(isActive);
+    this.error.set('');
+    this.drawerOpen.set(true);
   }
 }
