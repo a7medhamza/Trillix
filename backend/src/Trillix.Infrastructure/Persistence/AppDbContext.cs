@@ -132,6 +132,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         e.HasOne<Staff>().WithMany().HasForeignKey(x => x.UpdatedBy).OnDelete(DeleteBehavior.NoAction);
     }
 
+    public async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(ct);
+        var result = await work();
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
     // Every SaveChanges/SaveChangesAsync overload ends in one of these two.
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
