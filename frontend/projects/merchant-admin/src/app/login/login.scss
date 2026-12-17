@@ -5,7 +5,7 @@
   justify-content: center;
   padding: var(--space-21);
   box-sizing: border-box;
-  background: var(--color-surface);
+  background: var(--color-page);
 }
 
 .corner {
@@ -19,7 +19,8 @@
   max-width: 400px;
   box-sizing: border-box;
   padding: var(--space-34);
-  border-radius: var(--radius-8);
+  border-radius: var(--radius-13);
+  border: 1px solid var(--color-border);
   background: var(--color-bg);
   display: flex;
   flex-direction: column;

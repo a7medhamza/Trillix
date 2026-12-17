@@ -20,7 +20,10 @@ describe('TenantLayout', () => {
       ],
     });
   });
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => {
+    sessionStorage.clear();
+    localStorage.removeItem('trillix.sidebar');
+  });
 
   async function render() {
     const fixture = TestBed.createComponent(TenantLayout);
@@ -48,5 +51,19 @@ describe('TenantLayout', () => {
     const page = await render();
     expect(page.querySelector('.impersonation')).toBeNull();
     expect(page.querySelector('.account')?.textContent).toContain('Owner');
+  });
+
+  it('collapses the sidebar to icons with the panel button, keeps titles for screen readers, and remembers it', async () => {
+    TestBed.inject(AuthService).save(token({ [NAME]: 'Owner', tenant_slug: 'shop' }));
+    const page = await render();
+    const toggle = page.querySelector<HTMLButtonElement>('.panel-bar button')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    toggle.click();
+    TestBed.tick();
+    expect(page.querySelector('.sidebar')?.classList).toContain('collapsed');
+    expect(toggle.getAttribute('aria-label')).toBe('Expand sidebar');
+    expect(page.querySelector('a[href="/shop/staff"]')?.textContent).toContain('Staff');
+    expect(localStorage.getItem('trillix.sidebar')).toBe('closed');
   });
 });

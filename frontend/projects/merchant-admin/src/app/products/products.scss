@@ -23,7 +23,7 @@
 
 .name { font: var(--text-small); font-weight: 600; }
 .num { text-align: right; }
-td.out { color: var(--color-danger); font-weight: 600; }
+td.out { font-weight: 600; }
 
 .photo {
   aspect-ratio: 4 / 3;

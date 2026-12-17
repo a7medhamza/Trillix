@@ -1,3 +1,4 @@
 <button type="button" class="link" (click)="toggle()" [attr.aria-label]="dark() ? 'Switch to light mode' : 'Switch to dark mode'">
-  {{ dark() ? '☀ Light' : '☾ Dark' }}
+  <app-icon [name]="dark() ? 'sun' : 'moon'" />
+  <span class="label">{{ dark() ? 'Light' : 'Dark' }}</span>
 </button>

@@ -1,3 +1,6 @@
 button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
   font-size: 0.85rem;
 }
