@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Trillix.Domain.Catalog;
 using Trillix.Domain.Common;
 using Trillix.Domain.Identity;
@@ -131,6 +132,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         e.HasOne<Staff>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.NoAction);
         e.HasOne<Staff>().WithMany().HasForeignKey(x => x.UpdatedBy).OnDelete(DeleteBehavior.NoAction);
     }
+
+    // Every date is written as DateTime.UtcNow, but SQL Server's datetime2 keeps no kind: mark them UTC on the way
+    // back, so the API sends "…Z" and browsers show local time instead of taking UTC for local.
+    protected override void ConfigureConventions(ModelConfigurationBuilder b)
+    {
+        b.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        b.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+        v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
 
     public async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
     {

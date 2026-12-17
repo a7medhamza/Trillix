@@ -5,11 +5,49 @@ using Trillix.Domain.Ordering;
 
 namespace Trillix.Application.Ordering;
 
-/// <summary>Guest checkout: turns a shopper's basket into an order, paid on delivery.</summary>
-public class OrderService(IOrderRepository orders, IUnitOfWork unitOfWork) : IOrderService
+/// <summary>Orders: guest checkout (paid on delivery), and the store staff working through them.</summary>
+public class OrderService(IOrderRepository orders, IOrderQueries queries, IUnitOfWork unitOfWork) : IOrderService
 {
     public const int MaxLines = 50;
     public const int MaxQuantity = 999;
+
+    public Task<List<OrderListItem>> ListAsync(Guid tenantId, CancellationToken ct) => queries.ListAsync(tenantId, ct);
+
+    public Task<OrderDetails?> GetAsync(Guid tenantId, Guid id, CancellationToken ct) => queries.GetAsync(tenantId, id, ct);
+
+    public async Task<Result> ChangeStatusAsync(Guid tenantId, Guid id, ChangeOrderStatusCommand command, Guid actorId, CancellationToken ct)
+    {
+        // Exact names only: Enum.TryParse would also take "1" or "New,Confirmed".
+        if (command.Status is null || !Enum.GetNames<OrderStatus>().Contains(command.Status))
+            return Result.Invalid("Status must be one of: New, Confirmed, Shipped, Delivered, Cancelled.");
+        var status = Enum.Parse<OrderStatus>(command.Status);
+
+        // Under the store lock: putting stock back must not race a shopper buying the same product.
+        return await unitOfWork.InTransactionAsync(async () =>
+        {
+            await orders.LockStoreAsync(tenantId, ct);
+            var order = await orders.GetAsync(tenantId, id, ct);
+            if (order is null) return Result.NotFound();
+            if (order.Status == status) return Result.Ok();   // already there: a repeated click changes nothing
+            if (!order.Status.Next().Contains(status))
+                return Result.Conflict($"A {order.Status.ToString().ToLowerInvariant()} order can't be marked {status.ToString().ToLowerInvariant()}.");
+
+            if (status == OrderStatus.Cancelled)
+            {
+                // Deleted products are left out: nothing is on sale to put the stock back into.
+                var products = (await orders.GetProductsAsync(tenantId, order.Lines.Select(l => l.ProductId).ToList(), ct))
+                    .ToDictionary(p => p.Id);
+                foreach (var line in order.Lines)
+                    if (products.TryGetValue(line.ProductId, out var product))
+                        product.StockQuantity += line.Quantity;
+            }
+
+            order.Status = status;
+            order.UpdatedBy = actorId;
+            await unitOfWork.SaveChangesAsync(ct);
+            return Result.Ok();
+        }, ct);
+    }
 
     public async Task<Result<PlacedOrder>> PlaceAsync(string storeSlug, PlaceOrderCommand command, CancellationToken ct)
     {
@@ -21,9 +59,11 @@ public class OrderService(IOrderRepository orders, IUnitOfWork unitOfWork) : IOr
         // One order at a time per store, from the number to the stock: no shared numbers, no overselling.
         return await unitOfWork.InTransactionAsync(async () =>
         {
-            var number = await orders.LockNextNumberAsync(storeId.Value, ct);
+            await orders.LockStoreAsync(storeId.Value, ct);
+            var number = await orders.NextNumberAsync(storeId.Value, ct);
             var lines = command.Lines!;
-            var products = (await orders.GetActiveProductsAsync(storeId.Value, lines.Select(l => l.ProductId).ToList(), ct))
+            var products = (await orders.GetProductsAsync(storeId.Value, lines.Select(l => l.ProductId).ToList(), ct))
+                .Where(p => p.IsActive)
                 .ToDictionary(p => p.Id);
 
             var order = new Order

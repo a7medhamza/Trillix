@@ -9,3 +9,15 @@ public enum OrderStatus
     Delivered,
     Cancelled,
 }
+
+public static class OrderStatusFlow
+{
+    /// <summary>The statuses an order can move to from this one. Delivered and Cancelled are final.</summary>
+    public static OrderStatus[] Next(this OrderStatus status) => status switch
+    {
+        OrderStatus.New => [OrderStatus.Confirmed, OrderStatus.Cancelled],
+        OrderStatus.Confirmed => [OrderStatus.Shipped, OrderStatus.Cancelled],
+        OrderStatus.Shipped => [OrderStatus.Delivered],
+        _ => []
+    };
+}
