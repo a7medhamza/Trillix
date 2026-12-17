@@ -74,12 +74,18 @@ describe('Storefront routes', () => {
 
   it('shows the basket and checkout summary', async () => {
     localStorage.setItem('trillix.basket.shop', JSON.stringify([{ productId: 'p1', productSlug: 'atlas', name: 'Atlas', price: 42.5, image: null, quantity: 2, maxQuantity: 2 }]));
-    const basket = await open('/shop/basket', { '/api/stores/shop': { name: 'Shop', slug: 'shop' } });
+    const basket = await open('/shop/basket', {
+      '/api/stores/shop': { name: 'Shop', slug: 'shop' },
+      '/api/stores/shop/products/atlas': { ...atlas, description: null, images: [] },
+    });
     expect(basket.querySelector('h1')?.textContent).toBe('Your basket');
     expect(basket.querySelector('.line .line-total')?.textContent).toBe('85.00');
     expect(basket.querySelector('.summary .total dd')?.textContent).toBe('85.00');
     expect(basket.querySelector('.summary a.button')?.getAttribute('href')).toBe('/shop/checkout');
-    const checkout = await open('/shop/checkout', { '/api/stores/shop': { name: 'Shop', slug: 'shop' } });
+    const checkout = await open('/shop/checkout', {
+      '/api/stores/shop': { name: 'Shop', slug: 'shop' },
+      '/api/stores/shop/products/atlas': { ...atlas, description: null, images: [] },
+    });
     expect(checkout.querySelectorAll('form input, form textarea').length).toBe(5);
     expect(checkout.querySelector('.summary')?.textContent).toContain('2 × Atlas');
   });

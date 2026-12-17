@@ -1,5 +1,8 @@
 import { isPlatformBrowser } from '@angular/common';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { StoreProductDetails, storeUrl } from './catalog';
 
 /** One product in the basket, with what the shopper saw when adding it. Prices are checked again at checkout. */
 export interface BasketLine {
@@ -13,6 +16,26 @@ export interface BasketLine {
 }
 
 export type BasketProduct = Omit<BasketLine, 'quantity' | 'maxQuantity'> & { stockQuantity: number };
+
+/** Each line's product as the store has it now, by product id: null when no longer sold, undefined when it couldn't be checked. */
+export type CurrentProducts = Map<string, BasketProduct | null | undefined>;
+
+/** Asks the store for every line's product, all at once. */
+export async function currentProducts(http: HttpClient, storeSlug: string, lines: BasketLine[]): Promise<CurrentProducts> {
+  const found = await Promise.all(
+    lines.map((l) =>
+      firstValueFrom(http.get<StoreProductDetails>(`${storeUrl(storeSlug)}/products/${encodeURIComponent(l.productSlug)}`)).then(
+        (p): [string, BasketProduct] => [
+          l.productId,
+          { productId: p.id, productSlug: p.slug, name: p.name, price: p.price, image: p.images[0] ?? null, stockQuantity: p.stockQuantity },
+        ],
+        // 404: no longer sold. Any other failure: unknown; the server checks again when the order is placed.
+        (e: HttpErrorResponse): [string, null | undefined] => [l.productId, e.status === 404 ? null : undefined],
+      ),
+    ),
+  );
+  return new Map(found);
+}
 
 const KEY_PREFIX = 'trillix.basket.';
 
@@ -63,6 +86,26 @@ export class Basket {
 
   remove(productId: string): void {
     this.save(this.lines().filter((l) => l.productId !== productId));
+  }
+
+  /**
+   * Brings the lines in step with the store's products as they are now (null: no longer sold; missing: not checked)
+   * and returns what changed, in words for the shopper.
+   */
+  reconcile(current: CurrentProducts): string[] {
+    const notes: string[] = [];
+    const lines = this.lines().flatMap((l) => {
+      const p = current.get(l.productId);
+      if (p === undefined) return [l];
+      if (p === null) return notes.push(`“${l.name}” is no longer sold and was removed.`), [];
+      if (p.stockQuantity === 0) return notes.push(`“${p.name}” is out of stock and was removed.`), [];
+      const quantity = Math.min(l.quantity, p.stockQuantity);
+      if (quantity < l.quantity) notes.push(`Only ${quantity} of “${p.name}” left: your quantity was lowered.`);
+      if (p.price !== l.price) notes.push(`The price of “${p.name}” changed from ${l.price.toFixed(2)} to ${p.price.toFixed(2)}.`);
+      return [{ ...l, name: p.name, price: p.price, image: p.image, quantity, maxQuantity: p.stockQuantity }];
+    });
+    this.save(lines);
+    return notes;
   }
 
   clear(): void {

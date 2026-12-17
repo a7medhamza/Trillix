@@ -31,4 +31,10 @@ export interface StoreProductDetails {
 }
 
 export const storeUrl = (slug: string) => `/api/stores/${encodeURIComponent(slug)}`;
-export const imageUrl = (fileName: string) => `/media/products/${encodeURIComponent(fileName)}`;
+/** What POST /api/stores/{slug}/orders answers. */
+export interface PlacedOrder {
+  number: number;
+  total: number;
+}
+
+export const imageUrl =(fileName: string) => `/media/products/${encodeURIComponent(fileName)}`;

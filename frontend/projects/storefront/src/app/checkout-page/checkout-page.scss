@@ -14,3 +14,6 @@ fieldset {
 }
 
 legend { padding: 0 var(--space-5); font-weight: 700; }
+
+.notes { margin: 0; padding: var(--space-13) var(--space-21) var(--space-13) var(--space-34); border-radius: var(--radius-8); background: var(--color-soft); }
+.placed { display: flex; flex-direction: column; gap: var(--space-13); align-items: flex-start; padding: var(--space-34) 0; }

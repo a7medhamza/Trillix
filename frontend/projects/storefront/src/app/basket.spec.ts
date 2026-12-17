@@ -44,6 +44,25 @@ describe('Basket', () => {
     expect(basket.count()).toBe(0);
   });
 
+  it("brings lines in step with the store's current products and says what changed", () => {
+    basket.add(book, 3);
+    basket.add(map, 2);
+    basket.add({ ...map, productId: 'p3', productSlug: 'gone', name: 'Gone' });
+    const notes = basket.reconcile(new Map([
+      ['p1', { ...book, price: 0.15, stockQuantity: 2 }],
+      ['p2', undefined], // couldn't be checked: kept as it was
+      ['p3', null],
+    ]));
+    expect(basket.lines().map((l) => `${l.productSlug}×${l.quantity}@${l.price}`)).toEqual(['book×2@0.15', 'map×2@0.2']);
+    expect(notes).toEqual([
+      'Only 2 of “Book” left: your quantity was lowered.',
+      'The price of “Book” changed from 0.10 to 0.15.',
+      '“Gone” is no longer sold and was removed.',
+    ]);
+    expect(basket.reconcile(new Map([['p2', { ...map, stockQuantity: 0 }]]))).toEqual(['“Map” is out of stock and was removed.']);
+    expect(basket.lines().map((l) => l.productSlug)).toEqual(['book']);
+  });
+
   it('ignores storage that is not a valid basket', () => {
     localStorage.setItem('trillix.basket.broken', '{not json');
     basket.open('broken');

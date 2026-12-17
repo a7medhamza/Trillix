@@ -8,17 +8,25 @@
       <p class="muted">Your basket is empty.</p>
       <a [routerLink]="['/', slug()]">Continue shopping</a>
     } @else {
+      @if (blocked()) {
+        <p class="flag-banner" role="alert">
+          {{ blocked() === 1 ? 'One product doesn’t' : blocked() + ' products don’t' }} have enough stock.
+          Change the flagged {{ blocked() === 1 ? 'item' : 'items' }} before ordering.
+        </p>
+      }
       <ul>
         @for (l of basket.lines(); track l.productId) {
-          <li class="line">
+          @let issue = problem(l);
+          <li class="line" [class.flagged]="issue">
             @if (l.image) { <img [src]="imageUrl(l.image)" alt="" /> } @else { <div class="thumb skeleton"></div> }
             <div class="what">
               <a [routerLink]="['/', slug(), 'p', l.productSlug]">{{ l.name }}</a>
               <span class="small muted">{{ l.price | number: '1.2-2' }} each</span>
+              @if (issue) { <span class="flag small" [id]="'issue-' + l.productId">{{ issue }}</span> }
             </div>
             <label class="qty">
               <span class="visually-hidden">Quantity of {{ l.name }}</span>
-              <input type="number" min="1" [max]="l.maxQuantity" [value]="l.quantity" (change)="basket.setQuantity(l.productId, +$any($event.target).value)" />
+              <input type="number" min="1" [max]="max(l)" [value]="l.quantity" [attr.aria-invalid]="issue ? true : null" [attr.aria-describedby]="issue ? 'issue-' + l.productId : null" (change)="basket.setQuantity(l.productId, +$any($event.target).value)" />
             </label>
             <span class="line-total">{{ l.price * l.quantity | number: '1.2-2' }}</span>
             <button type="button" class="link" (click)="basket.remove(l.productId)" [attr.aria-label]="'Remove ' + l.name">Remove</button>
@@ -35,9 +43,10 @@
       <div><dt>Items</dt><dd>{{ basket.count() }}</dd></div>
       <div class="total"><dt>Total</dt><dd>{{ basket.total() | number: '1.2-2' }}</dd></div>
     </dl>
-    @if (basket.count() > 0) {
+    @if (basket.count() > 0 && !blocked()) {
       <a class="button" [routerLink]="['/', slug(), 'checkout']">Checkout</a>
     } @else {
+      @if (blocked()) { <p class="small flag">Fix the flagged items to continue.</p> }
       <a class="button disabled" aria-disabled="true">Checkout</a>
     }
   </aside>
