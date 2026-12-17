@@ -1,0 +1,44 @@
+<h1>Your basket</h1>
+
+<div class="layout">
+  <section class="lines" aria-label="Items">
+    @if (!basket.loaded()) {
+      <div class="line-row skeleton" aria-hidden="true"></div>
+    } @else if (basket.count() === 0) {
+      <p class="muted">Your basket is empty.</p>
+      <a [routerLink]="['/', slug()]">Continue shopping</a>
+    } @else {
+      <ul>
+        @for (l of basket.lines(); track l.productId) {
+          <li class="line">
+            @if (l.image) { <img [src]="imageUrl(l.image)" alt="" /> } @else { <div class="thumb skeleton"></div> }
+            <div class="what">
+              <a [routerLink]="['/', slug(), 'p', l.productSlug]">{{ l.name }}</a>
+              <span class="small muted">{{ l.price | number: '1.2-2' }} each</span>
+            </div>
+            <label class="qty">
+              <span class="visually-hidden">Quantity of {{ l.name }}</span>
+              <input type="number" min="1" [max]="l.maxQuantity" [value]="l.quantity" (change)="basket.setQuantity(l.productId, +$any($event.target).value)" />
+            </label>
+            <span class="line-total">{{ l.price * l.quantity | number: '1.2-2' }}</span>
+            <button type="button" class="link" (click)="basket.remove(l.productId)" [attr.aria-label]="'Remove ' + l.name">Remove</button>
+          </li>
+        }
+      </ul>
+      <a class="small" [routerLink]="['/', slug()]">Continue shopping</a>
+    }
+  </section>
+
+  <aside class="summary" aria-label="Order summary">
+    <h2>Summary</h2>
+    <dl>
+      <div><dt>Items</dt><dd>{{ basket.count() }}</dd></div>
+      <div class="total"><dt>Total</dt><dd>{{ basket.total() | number: '1.2-2' }}</dd></div>
+    </dl>
+    @if (basket.count() > 0) {
+      <a class="button" [routerLink]="['/', slug(), 'checkout']">Checkout</a>
+    } @else {
+      <a class="button disabled" aria-disabled="true">Checkout</a>
+    }
+  </aside>
+</div>

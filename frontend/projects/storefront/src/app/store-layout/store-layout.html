@@ -1,0 +1,40 @@
+@if (missing()) {
+  <main class="container missing">
+    <p class="muted small">404</p>
+    <h1>This store doesn't exist</h1>
+    <p class="muted">Check the address, or ask the store for its link.</p>
+  </main>
+} @else {
+  <header class="store-header">
+    <div class="container bar">
+      <a class="store-name" [routerLink]="['/', slug()]">
+        @if (store.value(); as s) {
+          <span class="store-logo" aria-hidden="true">{{ s.name[0] }}</span>
+          <span>{{ s.name }}</span>
+        } @else {
+          <span class="store-logo skeleton" aria-hidden="true"></span>
+        }
+      </a>
+      <nav aria-label="Store">
+        <a [routerLink]="['/', slug()]">Shop</a>
+        <a class="basket-link" [routerLink]="['/', slug(), 'basket']">
+          Basket <span class="count" [attr.aria-label]="basket.count() + ' items'">{{ basket.count() }}</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page">
+    @if (store.error() && !missing()) {
+      <p class="error" role="alert">The store can't be reached right now. Please try again in a moment.</p>
+    }
+    <router-outlet />
+  </main>
+
+  <footer class="store-footer">
+    <div class="container bar small muted">
+      <span>© {{ year }} {{ store.value()?.name }}</span>
+      <span>Powered by Trillix</span>
+    </div>
+  </footer>
+}
