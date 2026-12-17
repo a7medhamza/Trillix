@@ -1,0 +1,122 @@
+<main class="main">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Sales</span>
+      <h1>Orders <span class="count">· {{ orders().length }}</span></h1>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Order status">
+    @for (t of tabs(); track t.id) {
+      <button type="button" [class.current]="tab() === t.id" [attr.aria-pressed]="tab() === t.id" (click)="tab.set(t.id)">
+        {{ t.label }} {{ t.count }}
+      </button>
+    }
+  </nav>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input type="search" placeholder="Search order number, customer or email" aria-label="Search orders" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </label>
+  </div>
+
+  @if (loading()) {
+    <p class="muted">Loading…</p>
+  } @else if (orders().length === 0) {
+    <p class="muted">No orders yet. They appear here as soon as a shopper checks out.</p>
+  } @else {
+    <div class="table-frame">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Order</th>
+            <th scope="col">Placed</th>
+            <th scope="col" class="num">Items</th>
+            <th scope="col" class="num">Total</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of visible(); track o.id) {
+            <tr [class.selected]="selected()?.id === o.id">
+              <th scope="row">
+                <button type="button" class="link name" (click)="open(o.id)" [attr.aria-label]="'Open order ' + o.number">#{{ o.number }}</button>
+                <div class="muted">{{ o.customerName }}</div>
+              </th>
+              <td>{{ o.createdAt | date: 'd MMM, HH:mm' }}</td>
+              <td class="num">{{ o.items }}</td>
+              <td class="num">{{ o.total | number: '1.2-2' }}</td>
+              <td><span class="pill" [class.solid]="o.status === 'New'" [class.ended]="o.status === 'Cancelled'">{{ o.status }}</span></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="muted">No orders match.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <span class="small muted">Showing {{ visible().length }} of {{ orders().length }}</span>
+  }
+  @if (error() && !selected()) { <p class="error" role="alert">{{ error() }}</p> }
+</main>
+
+@if (selected(); as o) {
+  <aside class="drawer" [attr.aria-label]="'Order ' + o.number">
+    <div class="drawer-head">
+      <div>
+        <h2>Order #{{ o.number }}</h2>
+        <span class="small muted">Placed {{ o.createdAt | date: 'medium' }}</span>
+      </div>
+      <button type="button" class="close" aria-label="Close" (click)="close()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+
+    <p><span class="pill" [class.solid]="o.status === 'New'" [class.ended]="o.status === 'Cancelled'">{{ o.status }}</span></p>
+
+    <section class="block" aria-label="Customer">
+      <h3>Customer</h3>
+      <p><b>{{ o.customerName }}</b></p>
+      <p><a [href]="'mailto:' + o.customerEmail">{{ o.customerEmail }}</a></p>
+      @if (o.customerPhone) { <p><a [href]="'tel:' + o.customerPhone">{{ o.customerPhone }}</a></p> }
+    </section>
+
+    <section class="block" aria-label="Delivery">
+      <h3>Deliver to</h3>
+      <p class="pre">{{ o.shippingAddress }}</p>
+      @if (o.note) { <p class="note pre"><span class="muted">Note: </span>{{ o.note }}</p> }
+      <p class="small muted">Payment on delivery</p>
+    </section>
+
+    <section class="block" aria-label="Items">
+      <h3>Items</h3>
+      <table class="lines">
+        <tbody>
+          @for (l of o.lines; track l.productId) {
+            <tr>
+              <th scope="row">{{ l.productName }}<div class="small muted">SKU {{ l.sku }} · {{ l.unitPrice | number: '1.2-2' }} each</div></th>
+              <td class="num">× {{ l.quantity }}</td>
+              <td class="num">{{ l.lineTotal | number: '1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr><th scope="row">Total</th><td></td><td class="num">{{ o.total | number: '1.2-2' }}</td></tr>
+        </tfoot>
+      </table>
+    </section>
+
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+    @if (o.nextStatuses.length) {
+      <div class="drawer-actions">
+        @for (s of o.nextStatuses; track s) {
+          <button type="button" [class.secondary]="s === 'Cancelled'" [class.danger]="s === 'Cancelled'" [disabled]="busy()" (click)="move(s)">{{ actions[s] }}</button>
+        }
+      </div>
+    } @else {
+      <p class="small muted">{{ o.status === 'Delivered' ? 'Delivered: nothing left to do.' : 'Cancelled: its items went back into stock.' }}</p>
+    }
+    <span class="small muted">Last changed{{ o.lastChangedBy ? ' by ' + o.lastChangedBy : ' when it was placed' }}, {{ o.lastChangedAt | date: 'medium' }}</span>
+  </aside>
+}

@@ -1,0 +1,28 @@
+.name { font: var(--text-small); font-weight: 600; }
+.num { text-align: right; white-space: nowrap; }
+
+// Cancelled orders step back: struck through, not only greyed.
+.pill.ended { color: var(--color-text-muted); text-decoration: line-through; }
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+
+  h3 { margin: 0; font: var(--text-small); font-weight: 700; color: var(--color-text-muted); }
+  p { margin: 0; }
+}
+
+.pre { white-space: pre-line; }
+.note { padding: var(--space-8) var(--space-13); border-radius: var(--radius-8); background: var(--color-soft); }
+
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--text-small);
+
+  th { text-align: left; font-weight: 600; }
+  th, td { padding: var(--space-8) 0; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+  td { padding-left: var(--space-13); }
+  tfoot th, tfoot td { border-bottom: 0; font-weight: 700; }
+}
