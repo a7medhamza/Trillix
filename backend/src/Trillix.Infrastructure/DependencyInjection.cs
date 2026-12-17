@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Trillix.Application.Catalog;
 using Trillix.Application.Identity;
+using Trillix.Application.Storefront;
 using Trillix.Domain.Catalog;
 using Trillix.Domain.Common;
 using Trillix.Domain.Identity;
@@ -25,6 +26,7 @@ public static class DependencyInjection
 
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IProductQueries, ProductQueries>();
+        services.AddScoped<IStorefrontQueries, StorefrontQueries>();
         services.AddScoped<IStaffRepository, StaffRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();

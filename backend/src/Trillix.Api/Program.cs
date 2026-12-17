@@ -41,4 +41,5 @@ app.UseAuthorization();
 app.MapAdminAuthEndpoints();
 app.MapProductEndpoints();
 app.MapTenantEndpoints();
+app.MapStorefrontEndpoints();
 app.Run();
