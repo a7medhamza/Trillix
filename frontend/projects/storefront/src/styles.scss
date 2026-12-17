@@ -1,8 +1,99 @@
-// Styles shared by every page. Colours come from styles/theme.scss; page-specific styles live next to each component.
+// Building blocks shared by every store page. Colours, spacing and fonts come from styles/theme.scss;
+// layout that belongs to one page lives next to its component.
 
 :root {
+  font: var(--text-body);
   color: var(--color-text);
   background: var(--color-bg);
 }
 
 body { margin: 0; }
+h1, h2, p { margin: 0; }
+h1 { font: var(--text-h2); }
+h2 { font: var(--text-h3); }
+a { color: var(--color-text); }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+.container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 var(--space-21); box-sizing: border-box; }
+.muted { color: var(--color-text-muted); }
+.small { font: var(--text-small); }
+
+// Read by screen readers, not shown.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// Buttons, and links that look like one.
+button, .button {
+  min-height: var(--control-height);
+  padding: 0 var(--space-21);
+  border: 0;
+  border-radius: var(--radius-8);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-sizing: border-box;
+
+  &:disabled, &.disabled { opacity: 0.5; cursor: default; pointer-events: none; }
+}
+
+// Form field: label above the control.
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  font: var(--text-small);
+  font-weight: 600;
+}
+
+input, textarea {
+  min-height: var(--control-height);
+  padding: 0 var(--space-13);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-8);
+  font: var(--text-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+textarea { padding: var(--space-8) var(--space-13); resize: vertical; }
+
+// Grey block standing in for content that hasn't loaded (or isn't connected yet).
+.skeleton { background: var(--color-surface); }
+
+// Order summary box (basket and checkout).
+.summary {
+  flex: 1 1 280px;
+  padding: var(--space-21);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-13);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-13);
+
+  dl { margin: 0; display: flex; flex-direction: column; gap: var(--space-8); }
+  dl div { display: flex; justify-content: space-between; }
+  dd { margin: 0; }
+  .total { padding-top: var(--space-8); border-top: 1px solid var(--color-border); font-weight: 700; }
+}
+
+// A button that doesn't take the eye: pager, secondary actions.
+button.secondary { background: none; color: var(--color-text); border: 1px solid var(--color-control-border); }
+
+.error { color: var(--color-danger); }
+
+// Small label on a product: "Out of stock".
+.tag { align-self: flex-start; padding: 0 var(--space-8); border-radius: var(--radius-3); background: var(--color-soft); font: var(--text-small); font-weight: 600; }

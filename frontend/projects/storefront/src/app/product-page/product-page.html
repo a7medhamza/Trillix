@@ -1,0 +1,59 @@
+<a class="back small" [routerLink]="['/', slug()]">← All products</a>
+
+@if (missing()) {
+  <h1>Product not found</h1>
+  <p class="muted">It may have been removed. <a [routerLink]="['/', slug()]">See all products</a>.</p>
+} @else if (product.error()) {
+  <p class="error" role="alert">This product can't be loaded right now. Please try again in a moment.</p>
+} @else if (product.value(); as p) {
+  <article class="product">
+    <div class="gallery">
+      @if (p.images.length) {
+        <img class="photo" [src]="imageUrl(p.images[photo()])" [alt]="p.name" />
+        @if (p.images.length > 1) {
+          <div class="thumbs">
+            @for (img of p.images; track img; let i = $index) {
+              <button type="button" class="thumb" [class.current]="i === photo()" (click)="photo.set(i)" [attr.aria-label]="'Photo ' + (i + 1)">
+                <img [src]="imageUrl(img)" alt="" />
+              </button>
+            }
+          </div>
+        }
+      } @else {
+        <div class="photo skeleton" role="img" aria-label="No photo"></div>
+      }
+    </div>
+
+    <div class="details">
+      <h1>{{ p.name }}</h1>
+      <p class="price">{{ p.price | number: '1.2-2' }}</p>
+      @if (p.description) { <p class="description">{{ p.description }}</p> }
+
+      @if (p.stockQuantity === 0) {
+        <p class="tag">Out of stock</p>
+      } @else {
+        <form class="buy" (submit)="$event.preventDefault(); add()">
+          <label class="field quantity">Quantity
+            <input type="number" name="quantity" min="1" [max]="room()" [value]="quantity()" (input)="quantity.set(+$any($event.target).value)" [disabled]="room() === 0" />
+          </label>
+          <button type="submit" [disabled]="room() === 0">Add to basket</button>
+        </form>
+        @if (room() === 0) {
+          <p class="small muted">You have all {{ p.stockQuantity }} in stock in your basket.</p>
+        }
+      }
+      <p class="small" role="status">
+        @if (added()) { Added to your basket. <a [routerLink]="['/', slug(), 'basket']">View basket ({{ inBasket() }})</a> }
+      </p>
+    </div>
+  </article>
+} @else {
+  <article class="product" aria-busy="true">
+    <div class="photo skeleton"></div>
+    <div class="details" aria-hidden="true">
+      <span class="line skeleton"></span>
+      <span class="line short skeleton"></span>
+      <div class="text skeleton"></div>
+    </div>
+  </article>
+}

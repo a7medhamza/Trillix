@@ -1,0 +1,50 @@
+@if (placed(); as order) {
+  <section class="placed" role="status">
+    <h1>Thank you!</h1>
+    <p>Your order <strong>#{{ order.number }}</strong> has been placed.</p>
+    <p class="muted">Total {{ order.total | number: '1.2-2' }}, paid on delivery. The store will contact you to arrange it.</p>
+    <a class="button" [routerLink]="['/', slug()]">Continue shopping</a>
+  </section>
+} @else {
+  <a class="back small" [routerLink]="['/', slug(), 'basket']">← Back to basket</a>
+  <h1>Checkout</h1>
+
+  @if (notes().length) {
+    <ul class="notes" role="status">
+      @for (n of notes(); track n) { <li>{{ n }}</li> }
+    </ul>
+  }
+
+  <div class="layout">
+    <form #form class="details" (submit)="$event.preventDefault(); place(form)">
+      <fieldset [disabled]="sending()">
+        <legend>Contact</legend>
+        <label class="field">Full name <input name="customerName" autocomplete="name" maxlength="200" required /></label>
+        <label class="field">Email <input name="customerEmail" type="email" autocomplete="email" maxlength="256" required /></label>
+        <label class="field">Phone (optional) <input name="customerPhone" type="tel" autocomplete="tel" maxlength="30" /></label>
+      </fieldset>
+      <fieldset [disabled]="sending()">
+        <legend>Delivery</legend>
+        <label class="field">Address <textarea name="shippingAddress" autocomplete="street-address" rows="3" maxlength="500" required></textarea></label>
+        <label class="field">Note for the store (optional) <textarea name="note" rows="2" maxlength="1000"></textarea></label>
+      </fieldset>
+      <p class="small muted">Payment: you pay on delivery.</p>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      <button type="submit" [disabled]="sending() || checking() || basket.count() === 0">
+        {{ sending() ? 'Placing your order…' : 'Place order' }}
+      </button>
+    </form>
+
+    <aside class="summary" aria-label="Order summary">
+      <h2>Summary</h2>
+      <dl>
+        @for (l of basket.lines(); track l.productId) {
+          <div class="small"><dt>{{ l.quantity }} × {{ l.name }}</dt><dd>{{ l.price * l.quantity | number: '1.2-2' }}</dd></div>
+        } @empty {
+          @if (basket.loaded()) { <p class="small muted">Your basket is empty. <a [routerLink]="['/', slug()]">Find products</a></p> }
+        }
+        <div class="total"><dt>Total</dt><dd>{{ basket.total() | number: '1.2-2' }}</dd></div>
+      </dl>
+    </aside>
+  </div>
+}

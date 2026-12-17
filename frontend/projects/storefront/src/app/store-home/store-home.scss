@@ -1,0 +1,31 @@
+:host { display: flex; flex-direction: column; gap: var(--space-21); }
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-13);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.search { display: flex; gap: var(--space-8); }
+.search input { min-width: 240px; }
+
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-21);
+}
+
+.card, .card a { display: flex; flex-direction: column; gap: var(--space-8); text-decoration: none; }
+.card a:hover .name { text-decoration: underline; }
+.photo { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius-13); }
+.name { font-weight: 600; }
+.price { font-weight: 700; }
+.line { height: 14px; border-radius: var(--radius-3); }
+.short { width: 40%; }
+
+.pager { display: flex; gap: var(--space-13); align-items: center; justify-content: center; }

@@ -1,0 +1,26 @@
+:host { display: flex; flex-direction: column; gap: var(--space-21); }
+.layout { display: flex; flex-wrap: wrap; gap: var(--space-34); align-items: flex-start; }
+.lines { flex: 999 1 400px; display: flex; flex-direction: column; gap: var(--space-13); }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-13);
+  padding: var(--space-13) 0;
+  border-bottom: 1px solid var(--color-border);
+
+  img, .thumb { width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius-8); flex-shrink: 0; }
+}
+
+.what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.what a { font-weight: 600; }
+.qty input { width: 80px; }
+.line-total { width: 80px; text-align: right; font-weight: 700; }
+.line-row { height: 90px; border-radius: var(--radius-8); }
+// A line the store can't sell in that quantity: marked by a bar and a sentence, not by colour alone.
+.flagged { box-shadow: inset 3px 0 0 var(--color-danger); padding-left: var(--space-13); }
+.flagged .qty input { border-color: var(--color-danger); }
+.flag { color: var(--color-danger); font-weight: 600; }
+.flag-banner { margin: 0; padding: var(--space-13) var(--space-21); border: 1px solid var(--color-danger); border-radius: var(--radius-8); color: var(--color-danger); font-weight: 600; }
+.link {min-height: 0; padding: 0; background: none; color: var(--color-text-muted); text-decoration: underline; font-weight: 400; }

@@ -10,6 +10,10 @@
       <a [routerLink]="['/', slug]" routerLinkActive="current" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page"><app-icon name="dashboard" /><span class="label">Dashboard</span></a>
     </div>
     <div class="group">
+      <div class="group-label">Sales</div>
+      <a [routerLink]="['/', slug, 'orders']" routerLinkActive="current" ariaCurrentWhenActive="page"><app-icon name="orders" /><span class="label">Orders</span></a>
+    </div>
+    <div class="group">
       <div class="group-label">People</div>
       <a [routerLink]="['/', slug, 'staff']" routerLinkActive="current" ariaCurrentWhenActive="page"><app-icon name="staff" /><span class="label">Staff</span></a>
     </div>

@@ -1,0 +1,50 @@
+<header class="page-header">
+  <h1>{{ search() ? 'Results for “' + search() + '”' : 'All products' }}</h1>
+  <form class="search" role="search" (submit)="$event.preventDefault(); find(q.value)">
+    <label class="visually-hidden" for="q">Search products</label>
+    <input #q id="q" type="search" placeholder="Search products" [value]="search()" />
+    <button type="submit">Search</button>
+  </form>
+</header>
+
+@if (products.error()) {
+  <p class="error" role="alert">Products can't be loaded right now. Please try again in a moment.</p>
+} @else if (products.value(); as list) {
+  @if (list.items.length === 0) {
+    <p class="muted">{{ search() ? 'No products match your search.' : 'This store has no products yet.' }}</p>
+  } @else {
+    <ul class="grid" aria-label="Products">
+      @for (p of list.items; track p.id) {
+        <li class="card">
+          <a [routerLink]="['/', slug(), 'p', p.slug]">
+            @if (p.image) {
+              <img class="photo" [src]="imageUrl(p.image)" alt="" loading="lazy" />
+            } @else {
+              <div class="photo skeleton"></div>
+            }
+            <span class="name">{{ p.name }}</span>
+            <span class="price">{{ p.price | number: '1.2-2' }}</span>
+            @if (p.stockQuantity === 0) { <span class="tag">Out of stock</span> }
+          </a>
+        </li>
+      }
+    </ul>
+    @if (pages() > 1) {
+      <nav class="pager" aria-label="Pages">
+        <button type="button" class="secondary" [disabled]="page() === 1" (click)="page.set(page() - 1)">Previous</button>
+        <span class="small muted">Page {{ page() }} of {{ pages() }}</span>
+        <button type="button" class="secondary" [disabled]="page() === pages()" (click)="page.set(page() + 1)">Next</button>
+      </nav>
+    }
+  }
+} @else {
+  <ul class="grid" aria-label="Loading products" aria-busy="true">
+    @for (i of placeholders; track i) {
+      <li class="card" aria-hidden="true">
+        <div class="photo skeleton"></div>
+        <div class="line skeleton"></div>
+        <div class="line short skeleton"></div>
+      </li>
+    }
+  </ul>
+}

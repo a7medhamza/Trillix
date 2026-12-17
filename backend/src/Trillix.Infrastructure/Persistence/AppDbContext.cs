@@ -1,9 +1,11 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Trillix.Domain.Catalog;
 using Trillix.Domain.Common;
 using Trillix.Domain.Identity;
+using Trillix.Domain.Ordering;
 using Trillix.Domain.Tenancy;
 
 namespace Trillix.Infrastructure.Persistence;
@@ -15,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -74,6 +78,44 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
              .HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        b.Entity<Order>(e =>
+        {
+            e.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(o => o.CustomerName).HasMaxLength(200).IsRequired();
+            e.Property(o => o.CustomerEmail).HasMaxLength(256).IsRequired();
+            e.Property(o => o.CustomerPhone).HasMaxLength(30);
+            e.Property(o => o.ShippingAddress).HasMaxLength(500).IsRequired();
+            e.Property(o => o.Note).HasMaxLength(1000);
+            e.Property(o => o.Total).HasPrecision(18, 2);
+            e.Property(o => o.RowVersion).IsRowVersion();
+            e.HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
+            e.HasIndex(o => new { o.TenantId, o.Status });
+            e.HasOne<Tenant>().WithMany().HasForeignKey(o => o.TenantId).OnDelete(DeleteBehavior.NoAction);
+            e.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Orders_Status", "[Status] IN ('New', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled')");
+                t.HasCheckConstraint("CK_Orders_Number", "[Number] > 0");
+                t.HasCheckConstraint("CK_Orders_Total", "[Total] >= 0");
+            });
+            AuditedByStaff(e);
+        });
+
+        b.Entity<OrderLine>(e =>
+        {
+            e.Property(l => l.ProductName).HasMaxLength(200).IsRequired();
+            e.Property(l => l.Sku).HasMaxLength(50).IsRequired();
+            e.Property(l => l.UnitPrice).HasPrecision(18, 2);
+            e.Property(l => l.LineTotal).HasPrecision(18, 2).HasComputedColumnSql("[UnitPrice] * [Quantity]", stored: true);
+            e.HasIndex(l => new { l.OrderId, l.ProductId }).IsUnique();   // one line per product: quantities add up
+            e.HasOne<Product>().WithMany().HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_OrderLines_Quantity", "[Quantity] > 0");
+                t.HasCheckConstraint("CK_OrderLines_UnitPrice", "[UnitPrice] >= 0");
+            });
+        });
+
         // Soft delete: every query on a BaseEntity skips IsDeleted rows. Use IgnoreQueryFilters() to see them.
         foreach (var type in b.Model.GetEntityTypes().Where(t => typeof(BaseEntity).IsAssignableFrom(t.ClrType)))
         {
@@ -89,6 +131,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     {
         e.HasOne<Staff>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.NoAction);
         e.HasOne<Staff>().WithMany().HasForeignKey(x => x.UpdatedBy).OnDelete(DeleteBehavior.NoAction);
+    }
+
+    // Every date is written as DateTime.UtcNow, but SQL Server's datetime2 keeps no kind: mark them UTC on the way
+    // back, so the API sends "…Z" and browsers show local time instead of taking UTC for local.
+    protected override void ConfigureConventions(ModelConfigurationBuilder b)
+    {
+        b.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        b.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+        v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    public async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(ct);
+        var result = await work();
+        await transaction.CommitAsync(ct);
+        return result;
     }
 
     // Every SaveChanges/SaveChangesAsync overload ends in one of these two.
