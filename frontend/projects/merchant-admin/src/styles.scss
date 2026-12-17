@@ -1,4 +1,4 @@
-// Building blocks shared by every page, after the back-office design. Values come from styles/theme.scss;
+// Building blocks shared by every page. Values come from styles/theme.scss;
 // layout that belongs to one page lives next to its component.
 
 :root {
@@ -13,7 +13,7 @@ h1 { font: var(--text-h2); }
 h2 { font: var(--text-h3); }
 code { font-size: 13px; }
 a { color: var(--color-primary); }
-a:hover { color: var(--color-hover); }
+a:hover { text-decoration-thickness: 2px; }
 
 .muted { color: var(--color-text-muted); }
 .small { font: var(--text-small); }
@@ -180,7 +180,7 @@ select {
   }
 
   tbody tr:last-child > * { border-bottom: 0; }
-  tr.selected > * { background: var(--color-primary-soft); }
+  tr.selected > * { background: var(--color-surface); }
   .actions { text-align: right; white-space: nowrap; }
   .actions button + button { margin-left: var(--space-13); }
 }
@@ -204,28 +204,26 @@ select {
   justify-content: center;
   font-weight: 700;
   font-size: 13px;
-  background: var(--color-violet-soft);
-  color: var(--color-violet);
+  background: var(--color-soft);
+  color: var(--color-text);
 }
 
-// Tag such as a role.
+// Tag such as a role or a status: grey, or .solid (black) to stand out.
 .pill {
   padding: 0 var(--space-8);
   border-radius: var(--radius-3);
   font: var(--text-small);
   font-weight: 600;
-  background: var(--color-violet-soft);
-  color: var(--color-violet);
+  background: var(--color-soft);
+  color: var(--color-text);
 
-  &.amber { background: var(--color-amber-soft); color: var(--color-amber); }
-  &.teal { background: var(--color-teal-soft); color: var(--color-teal); }
-  &.neutral { background: var(--color-neutral-soft); color: var(--color-text-muted); }
+  &.solid { background: var(--color-primary); color: var(--color-on-primary); }
 }
 
 // Status text with a shape, so it does not rely on colour alone: ● active, ○ off.
 .status {
   font-weight: 600;
-  color: var(--color-success);
+  color: var(--color-text);
 
   &::before { content: '● '; }
   &.off { color: var(--color-text-muted); &::before { content: '○ '; } }
@@ -239,8 +237,8 @@ select {
 }
 
 .stat {
-  background: var(--color-surface);
-  border-radius: var(--radius-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-13);
   padding: var(--space-13) var(--space-21);
   display: flex;
   flex-direction: column;
@@ -249,11 +247,10 @@ select {
   .value { font: var(--text-h2); font-weight: 700; }
 }
 
-// White content area next to the sidebar, with an optional drawer on the right.
+// A page's content inside the panel, with an optional drawer on the right.
 .content {
   flex: 999 1 560px;
   min-width: 0;
-  background: var(--color-bg);
   display: flex;
   flex-wrap: wrap;
 }
@@ -297,20 +294,195 @@ select {
   }
 }
 
-// Sidebar layout: the sidebar on the surface colour, the page in a white column.
+// One big page in the page colour: the sidebar, then every page in a white panel.
 .shell {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--space-8);
   min-height: 100vh;
-  background: var(--color-surface);
+  padding: var(--space-8);
+  box-sizing: border-box;
+  background: var(--color-page);
 }
 
-.column {
+.panel-page {
   flex: 999 1 560px;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-13);
 
   > .content { flex: 1 1 auto; }
+}
+
+// Bar at the top of the panel, holding the button that opens and closes the sidebar.
+.panel-bar {
+  display: flex;
+  align-items: center;
+  padding: var(--space-8) var(--space-13);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.icon-button {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+  color: var(--color-text);
+
+  &:hover { background: var(--color-surface); }
+}
+
+// Sidebar on the page colour, next to the white panel. Open: icon and title. Collapsed: icon only,
+// with the title shown beside it on hover or keyboard focus.
+.sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: var(--space-13) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-21);
+  transition: width 0.15s ease;
+
+  // A nav row: links, Sign out and the theme toggle.
+  a, button.nav, app-theme-toggle button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-13);
+    width: 100%;
+    min-height: 40px;
+    padding: 0 var(--space-13);
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--radius-8);
+    background: none;
+    font: var(--text-body);
+    font-weight: 400;
+    text-decoration: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    &:hover { color: var(--color-text); background: var(--color-soft); }
+
+    &.current {
+      background: var(--color-bg);
+      box-shadow: 0 0 0 1px var(--color-border);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+
+  .icon { display: flex; flex-shrink: 0; }
+  .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .brand {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding: 0 var(--space-8);
+    font-weight: 700;
+    color: var(--color-text);
+
+    &:hover { background: none; }
+  }
+
+  &.collapsed {
+    width: 58px;
+
+    .brand, .account { padding-left: var(--space-5); padding-right: var(--space-5); }
+    .group-label, .who .details { display: none; }
+
+    // The title becomes a tooltip: still read by screen readers, shown on hover and focus.
+    .label {
+      position: absolute;
+      left: calc(100% + var(--space-8));
+      z-index: 10;
+      padding: var(--space-3) var(--space-8);
+      border-radius: var(--radius-5);
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      font: var(--text-small);
+      font-weight: 600;
+      overflow: visible;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    :is(a, button, .brand):is(:hover, :focus-visible) .label { opacity: 1; }
+  }
+}
+
+// Images drawn for one background: .on-light shows in light mode, .on-dark in dark mode.
+// Same rule as theme.scss: the toggle's choice (data-theme) wins, otherwise the system setting.
+.on-dark { display: none; }
+
+@mixin dark-images {
+  .on-light { display: none; }
+  .on-dark { display: block; }
+}
+
+:root[data-theme='dark'] { @include dark-images; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { @include dark-images; }
+}
+
+// The Trillix name and its mark, as images. The containers lay them out, so .on-light/.on-dark keep control of display.
+.wordmark, .mark { display: flex; }
+.wordmark img { height: 26px; width: auto; }
+.mark img { width: 34px; height: 34px; }
+
+.sidebar {
+  .brand { min-height: 34px; }
+  .mark { display: none; }
+  &.collapsed .wordmark { display: none; }
+  &.collapsed .mark { display: flex; }
+}
+
+.logo {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--radius-8);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.group-label {
+  padding: 0 var(--space-13) var(--space-3);
+  font: var(--text-small);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+// Signed-in user, theme and Sign out at the bottom of the sidebar.
+.account {
+  margin-top: auto;
+  padding: var(--space-13) var(--space-8) 0;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  .who { margin-bottom: var(--space-8); }
 }

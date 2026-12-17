@@ -1,44 +1,26 @@
-// Trillix colour palette: the one place colours are defined. Both apps load this file first (angular.json "styles"),
+// Trillix palette: black, white and greys. Both apps load this file first (angular.json "styles"),
 // so every component can use these variables. Never hard-code a colour elsewhere.
 //
 // Light or dark follows the operating system setting. To force one, set <html data-theme="light"> or "dark".
-// The ratios are WCAG contrast against --color-bg.
+// Dark mode is the same scheme inverted. The ratios are WCAG contrast against --color-bg.
 
 :root {
   color-scheme: light dark;
 
-  //                          light      dark
-  --color-bg:         light-dark(#ffffff, #0a0c0f);
-  --color-text:       light-dark(#010305, #e7edf5); // 20.7:1 | 16.8:1
-  --color-text-muted: light-dark(#3f4349, #adb3ba); // 10.0:1 |  9.3:1
-  --color-primary:    light-dark(#084280, #7db5fd); // 10.0:1 |  9.3:1
-  --color-coral:      light-dark(#752213, #fc907a); // 10.5:1 |  8.8:1
-  --color-teal:       light-dark(#014f3d, #3bcea5); //  9.6:1 |  9.9:1
-  --color-violet:     light-dark(#542d73, #ca9af5); // 10.5:1 |  8.9:1
-  --color-amber:      light-dark(#563f01, #daab3b); // 10.0:1 |  9.3:1
+  //                            light      dark
+  --color-page:           light-dark(#f4f4f5, #09090b); // the big page behind the sidebar and the panel
+  --color-bg:             light-dark(#ffffff, #18181b); // the content panel, cards, inputs
+  --color-surface:        light-dark(#f4f4f5, #27272a); // table header, photo placeholder
+  --color-soft:           light-dark(#e4e4e7, #3f3f46); // selected row, pills, avatars
+  --color-border:         light-dark(#e4e4e7, #3f3f46); // panel and table lines
+  --color-control-border: light-dark(#8b8b93, #8b8b93); // inputs and outlined buttons: 3:1 at least
+  --color-text:           light-dark(#09090b, #fafafa); // 19.9:1 | 17.0:1
+  --color-text-muted:     light-dark(#52525b, #a1a1aa); //  7.7:1 |  6.9:1
+  --color-primary:        light-dark(#09090b, #fafafa); // buttons, links, current item
+  --color-on-primary:     light-dark(#ffffff, #09090b); // text on a primary button
+  --color-danger:         light-dark(#b91c1c, #f87171); // errors and destructive actions only: 6.5:1 | 6.0:1
 
-  // Back-office design (Admin back-office design.html). Light values are the design's; it has no dark mode, so the
-  // dark values are the matching steps of the same scales (primary-700, neutral-700, …).
-  --color-surface:        light-dark(#e7edf5, #1b1f24); // sidebar, table header, cards on white
-  --color-border:         light-dark(#cad0d7, #3f4349); // table and panel lines
-  --color-control-border: light-dark(#3f4349, #81868d); // inputs and secondary buttons
-  --color-nav-active:     light-dark(#cfe3fe, #001d42); // current sidebar item
-  --color-primary-soft:   light-dark(#e1eeff, #001d42); // tints behind pills and avatars
-  --color-violet-soft:    light-dark(#f3e7ff, #2a0e3e);
-  --color-teal-soft:      light-dark(#b5ffe4, #00251b);
-  --color-amber-soft:     light-dark(#ffeac1, #291c00);
-  --color-coral-soft:     light-dark(#ffe6e1, #3e0500);
-  --color-neutral-soft:   light-dark(#dce2e9, #1b1f24);
-  --color-hover:          light-dark(#001d42, #afd2ff); // links on hover
-
-  // Platform console header: dark in both modes, so the SuperAdmin always sees where he is.
-  --color-console-bg: #070b0f;
-  --color-console-text: #e7edf5;
-  --color-console-muted: #adb3ba;
-  --color-console-logo: #7db5fd;
-  --color-console-badge: #daab3b;
-
-  // Spacing and radii (Fibonacci, as in the design) and type scale.
+  // Spacing and radii (Fibonacci) and type scale.
   --space-3: 3px;
   --space-5: 5px;
   --space-8: 8px;
@@ -49,20 +31,15 @@
   --radius-3: 3px;
   --radius-5: 5px;
   --radius-8: 8px;
+  --radius-13: 13px;
   --radius-pill: 9999px;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  // Comfortaa is loaded by each app's index.html (Google Fonts); the system font shows until it arrives.
+  --font-sans: 'Comfortaa', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --text-small: 400 13px/21px var(--font-sans);
   --text-body: 400 16px/26px var(--font-sans);
   --text-h3: 600 21px/34px var(--font-sans);
   --text-h2: 600 26px/34px var(--font-sans);
   --control-height: 44px;
-
-  // Derived from the palette above
-  --color-page: var(--color-surface); // page behind the white panels
-  --color-on-primary: var(--color-bg); // text on a primary-coloured button
-  --color-danger: var(--color-coral);
-  --color-success: var(--color-teal);
-  --color-warning: var(--color-amber);
 }
 
 :root[data-theme='light'] {

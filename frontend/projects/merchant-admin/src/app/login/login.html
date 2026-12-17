@@ -1,7 +1,14 @@
 <div class="login-page">
   <div class="corner"><app-theme-toggle /></div>
   <main class="login-card">
-    <span class="logo" aria-hidden="true">{{ slug ? slug[0].toUpperCase() : 'P' }}</span>
+    @if (slug) {
+      <span class="logo" aria-hidden="true">{{ slug[0].toUpperCase() }}</span>
+    } @else {
+      <span class="wordmark" aria-hidden="true">
+        <img class="on-light" src="brand/trillix-title-black.png" alt="" />
+        <img class="on-dark" src="brand/trillix-title-white.png" alt="" />
+      </span>
+    }
     <div>
       @if (slug) {
         <h1>{{ slug }}</h1>

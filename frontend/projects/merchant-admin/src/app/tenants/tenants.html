@@ -1,23 +1,41 @@
-<div class="console">
-  <header class="console-bar">
-    <div class="console-title">
-      <span class="console-logo" aria-hidden="true">P</span>
-      <b>Platform console</b>
-      <span class="badge">SUPER ADMIN</span>
+<div class="shell">
+  <nav id="sidebar" class="sidebar" [class.collapsed]="!sidebar.open()" aria-label="Platform">
+    <span class="brand">
+      <span class="wordmark">
+        <img class="on-light" src="brand/trillix-title-black.png" alt="Trillix platform console" />
+        <img class="on-dark" src="brand/trillix-title-white.png" alt="Trillix platform console" />
+      </span>
+      <span class="mark">
+        <img class="on-light" src="brand/trillix-mark-black.png" alt="Trillix platform console" />
+        <img class="on-dark" src="brand/trillix-mark-white.png" alt="Trillix platform console" />
+      </span>
+    </span>
+
+    <div class="group">
+      <div class="group-label">Platform</div>
+      <a class="current" aria-current="page" routerLink="/tenants"><app-icon name="tenants" /><span class="label">Tenants</span></a>
     </div>
-    <div class="console-account small">
-      <span>Changes here affect every tenant</span>
+
+    <div class="account">
+      <div class="who" [attr.title]="userName">
+        <span class="avatar" aria-hidden="true">{{ userInitials }}</span>
+        <div class="small details">
+          <div class="name">{{ userName }}</div>
+          <div class="muted">SuperAdmin · changes affect every tenant</div>
+        </div>
+      </div>
       <app-theme-toggle />
-      <span class="avatar console-avatar" [attr.title]="userName" aria-hidden="true">{{ userInitials }}</span>
-      <button class="link" (click)="logout()">Sign out</button>
+      <button type="button" class="nav" (click)="logout()"><app-icon name="logout" /><span class="label">Sign out</span></button>
     </div>
-  </header>
+  </nav>
 
-  <div class="shell">
-    <nav class="platform-nav" aria-label="Platform">
-      <a class="current" aria-current="page">Tenants</a>
-    </nav>
-
+  <div class="panel-page">
+    <div class="panel-bar">
+      <button type="button" class="icon-button" (click)="sidebar.toggle()" aria-controls="sidebar" [attr.aria-expanded]="sidebar.open()"
+              [attr.aria-label]="sidebar.open() ? 'Collapse sidebar' : 'Expand sidebar'">
+        <app-icon name="panel" />
+      </button>
+    </div>
     <div class="content">
       <main class="main">
         <header class="page-header">

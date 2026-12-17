@@ -1,39 +1,43 @@
 <div class="shell">
-  <nav class="sidebar" aria-label="Main">
+  <nav id="sidebar" class="sidebar" [class.collapsed]="!sidebar.open()" aria-label="Main">
     <a class="brand" [routerLink]="['/', slug]">
       <span class="logo" aria-hidden="true">{{ logo() }}</span>
-      <span>{{ tenant()?.name ?? slug }}</span>
+      <span class="label">{{ tenant()?.name ?? slug }}</span>
     </a>
 
     <div class="group">
       <div class="group-label">Overview</div>
-      <a [routerLink]="['/', slug]" routerLinkActive="current" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Dashboard</a>
+      <a [routerLink]="['/', slug]" routerLinkActive="current" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page"><app-icon name="dashboard" /><span class="label">Dashboard</span></a>
     </div>
     <div class="group">
       <div class="group-label">People</div>
-      <a [routerLink]="['/', slug, 'staff']" routerLinkActive="current" ariaCurrentWhenActive="page">Staff</a>
+      <a [routerLink]="['/', slug, 'staff']" routerLinkActive="current" ariaCurrentWhenActive="page"><app-icon name="staff" /><span class="label">Staff</span></a>
     </div>
     <div class="group">
       <div class="group-label">Catalog</div>
-      <a [routerLink]="['/', slug, 'products']" routerLinkActive="current" ariaCurrentWhenActive="page">Products</a>
+      <a [routerLink]="['/', slug, 'products']" routerLinkActive="current" ariaCurrentWhenActive="page"><app-icon name="products" /><span class="label">Products</span></a>
     </div>
 
     <div class="account">
-      <div class="who">
+      <div class="who" [attr.title]="user.name">
         <span class="avatar" aria-hidden="true">{{ userInitials }}</span>
-        <div class="small">
+        <div class="small details">
           <div class="name">{{ user.name }}</div>
           <div class="muted">{{ user.role }}</div>
         </div>
       </div>
-      <div class="account-actions">
-        <app-theme-toggle />
-        <button class="link" (click)="logout()">Sign out</button>
-      </div>
+      <app-theme-toggle />
+      <button type="button" class="nav" (click)="logout()"><app-icon name="logout" /><span class="label">Sign out</span></button>
     </div>
   </nav>
 
-  <div class="column">
+  <div class="panel-page">
+    <div class="panel-bar">
+      <button type="button" class="icon-button" (click)="sidebar.toggle()" aria-controls="sidebar" [attr.aria-expanded]="sidebar.open()"
+              [attr.aria-label]="sidebar.open() ? 'Collapse sidebar' : 'Expand sidebar'">
+        <app-icon name="panel" />
+      </button>
+    </div>
     @if (impersonating) {
       <p class="impersonation small" role="status">
         <span>You are working inside this tenant as SuperAdmin <strong>{{ user.name }}</strong>. Changes are recorded under your name.</span>

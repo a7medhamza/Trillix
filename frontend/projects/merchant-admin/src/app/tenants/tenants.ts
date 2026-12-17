@@ -2,9 +2,11 @@ import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService, errorMessage } from '../auth';
 import { initials } from '../initials';
+import { Icon } from '../icon/icon';
+import { SidebarState } from '../sidebar-state';
 import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
 interface Tenant {
@@ -21,7 +23,7 @@ const API = '/api/platform/tenants';
 /** The SuperAdmin's platform console at /tenants. */
 @Component({
   selector: 'app-tenants',
-  imports: [FormsModule, DatePipe, ThemeToggle],
+  imports: [FormsModule, DatePipe, ThemeToggle, Icon, RouterLink],
   templateUrl: './tenants.html',
   styleUrl: './tenants.scss',
 })
@@ -29,6 +31,7 @@ export class Tenants implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly sidebar = inject(SidebarState);
 
   protected readonly userName = this.auth.claims().name ?? '';
   protected readonly userInitials = initials(this.userName);
