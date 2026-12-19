@@ -7,6 +7,9 @@ namespace Trillix.Infrastructure.Persistence.Repositories;
 
 public class OrderRepository(AppDbContext db) : IOrderRepository
 {
+    /// <summary>The SQL error raised when the store lock is not granted in time; the API answers 503.</summary>
+    public const int StoreLockTimeout = 50001;
+
     public Task<Guid?> GetActiveStoreIdAsync(string storeSlug, CancellationToken ct) =>
         db.Tenants.Where(t => t.Slug == storeSlug && t.IsActive).Select(t => (Guid?)t.Id).FirstOrDefaultAsync(ct);
 
@@ -17,7 +20,7 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
         await db.Database.ExecuteSqlAsync($"""
             DECLARE @r int;
             EXEC @r = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
-            IF @r < 0 THROW 50001, 'Timed out waiting for the store order lock.', 1;
+            IF @r < 0 THROW {StoreLockTimeout}, 'Timed out waiting for the store order lock.', 1;
             """, ct);
     }
 

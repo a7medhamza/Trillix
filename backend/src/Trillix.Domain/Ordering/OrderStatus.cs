@@ -1,6 +1,6 @@
 namespace Trillix.Domain.Ordering;
 
-// Stored as text. Allowed moves: New → Confirmed → Shipped → Delivered; New or Confirmed → Cancelled.
+// Stored as text. Allowed moves: New → Confirmed → Shipped → Delivered; New, Confirmed or Shipped (a return) → Cancelled.
 public enum OrderStatus
 {
     New,
@@ -17,7 +17,7 @@ public static class OrderStatusFlow
     {
         OrderStatus.New => [OrderStatus.Confirmed, OrderStatus.Cancelled],
         OrderStatus.Confirmed => [OrderStatus.Shipped, OrderStatus.Cancelled],
-        OrderStatus.Shipped => [OrderStatus.Delivered],
+        OrderStatus.Shipped => [OrderStatus.Delivered, OrderStatus.Cancelled],   // cancelling a shipped order = the customer sent it back
         _ => []
     };
 }

@@ -32,7 +32,8 @@ public class ProductQueries(AppDbContext db) : IProductQueries
                         .Select(i => new ProductImageItem(i.Id, i.FileName, i.IsPrimary, i.SortOrder))
                         .ToList(),
                     p.UpdatedAt ?? p.CreatedAt,
-                    null),
+                    null,
+                    p.RowVersion),
                 ChangedBy = p.UpdatedBy ?? p.CreatedBy
             })
             .FirstOrDefaultAsync(ct);

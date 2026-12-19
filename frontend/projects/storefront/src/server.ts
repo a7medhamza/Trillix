@@ -6,6 +6,7 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
@@ -13,16 +14,40 @@ const app = express();
 const angularApp = new AngularNodeAppEngine();
 
 /**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
+ * The page calls the API on its own origin (/api, /media), as the dev proxy does. Set API_URL (e.g.
+ * https://api.example.com) to forward those here; leave it unset when the host already rewrites them to the API.
  */
+const apiUrl = process.env['API_URL'];
+if (apiUrl) {
+  // Hop-by-hop headers belong to each connection; fetch sets its own length and decodes compressed bodies.
+  const skip = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length', 'content-encoding']);
+  app.use(['/api', '/media'], async (req, res, next) => {
+    try {
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(req.headers))
+        if (value !== undefined && !skip.has(name)) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
+      // The API limits orders and logins per shopper address, so pass on who is really calling.
+      const forwarded = req.headers['x-forwarded-for'];
+      headers.set('x-forwarded-for', [forwarded, req.socket.remoteAddress].filter(Boolean).join(', '));
+
+      const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+      const upstream = await fetch(new URL(req.originalUrl, apiUrl), {
+        method: req.method,
+        headers,
+        body: hasBody ? (Readable.toWeb(req) as ReadableStream) : undefined,
+        duplex: 'half',
+        redirect: 'manual',
+      } as RequestInit);
+
+      res.status(upstream.status);
+      upstream.headers.forEach((value, name) => skip.has(name) || res.setHeader(name, value));
+      if (upstream.body) Readable.fromWeb(upstream.body as never).pipe(res);
+      else res.end();
+    } catch (err) {
+      next(err);
+    }
+  });
+}
 
 /**
  * Serve static files from /browser

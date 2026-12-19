@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Trillix.Application.Catalog;
+using Trillix.Application.Dashboard;
 using Trillix.Application.Identity;
 using Trillix.Application.Ordering;
 using Trillix.Application.Storefront;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IStorefrontQueries, StorefrontQueries>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IOrderQueries, OrderQueries>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
         services.AddScoped<IStaffRepository, StaffRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ITenantRepository, TenantRepository>();

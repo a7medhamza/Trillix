@@ -26,4 +26,9 @@ public class ProductRepository(AppDbContext db) : IProductRepository
     // Added through the DbSet, not product.Images: a child with a preset Guid key found through
     // a navigation would be treated as an existing row and updated instead of inserted.
     public void AddImage(ProductImage image) => db.ProductImages.Add(image);
+
+    public void RemoveImage(ProductImage image) => db.ProductImages.Remove(image);
+
+    public Task LockAsync(Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM [Products] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}", ct);
 }

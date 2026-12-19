@@ -8,36 +8,119 @@
 
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
-  } @else if (staff(); as list) {
-    <section class="stats" aria-label="Today">
-      <div class="stat"><span class="label">Products</span><span class="value">{{ products().length }}</span></div>
-      <div class="stat"><span class="label">Active staff</span><span class="value">{{ activeStaff() }}</span></div>
-      <div class="stat"><span class="label">Deactivated staff</span><span class="value">{{ inactiveStaff() }}</span></div>
-      <div class="stat">
-        <span class="label">Store status</span>
-        <span class="value">{{ tenant()?.isActive === false ? 'Inactive' : 'Active' }}</span>
-      </div>
+  } @else if (data(); as d) {
+    <section class="stats" aria-label="Last 30 days">
+      <div class="stat"><span class="label">Sales · 30 days</span><span class="value">{{ d.revenue | number: '1.2-2' }}</span></div>
+      <div class="stat"><span class="label">Orders · 30 days</span><span class="value">{{ d.orders }}</span></div>
+      <div class="stat"><span class="label">Average order</span><span class="value">{{ d.averageOrder | number: '1.2-2' }}</span></div>
+      <div class="stat"><span class="label">Products</span><span class="value">{{ d.products }}</span></div>
     </section>
 
-    <section class="panel">
-      <h2>Needs your attention</h2>
-      @if (tenant()?.isActive === false) {
-        <p class="alert small">This store is inactive: its own staff cannot sign in.</p>
-      }
-      @if (outOfStock() > 0) {
-        <a class="alert small" [routerLink]="['/', tenant()?.slug, 'products']">
-          <b>{{ outOfStock() }}</b><span>{{ outOfStock() === 1 ? 'product' : 'products' }} out of stock</span>
-        </a>
-      }
-      @if (inactiveStaff() > 0) {
-        <a class="alert small" [routerLink]="['/', tenant()?.slug, 'staff']">
-          <b>{{ inactiveStaff() }}</b><span>deactivated staff {{ inactiveStaff() === 1 ? 'account' : 'accounts' }}</span>
-        </a>
-      }
-      @if (tenant()?.isActive !== false && inactiveStaff() === 0 && outOfStock() === 0) {
-        <p class="small muted">Nothing needs your attention.</p>
-      }
-    </section>
+    <div class="grid">
+      <section class="panel wide" aria-labelledby="sales-title">
+        <div class="panel-head">
+          <h2 id="sales-title">Sales per day</h2>
+          <span class="small muted">Last 30 days · best day {{ best() | number: '1.2-2' }}</span>
+        </div>
+        <ol class="chart" aria-label="Sales per day, last 30 days">
+          @for (b of bars(); track b.date; let last = $last) {
+            <li class="day" tabindex="0" [attr.aria-label]="(b.date | date: 'EEE d MMM') + ': ' + b.orders + (b.orders === 1 ? ' order, ' : ' orders, ') + (b.revenue | number: '1.2-2')">
+              <span class="bar" [style.height.%]="b.height"></span>
+              <span class="tip" aria-hidden="true"><b>{{ b.revenue | number: '1.2-2' }}</b>{{ b.date | date: 'EEE d MMM' }} · {{ b.orders }} {{ b.orders === 1 ? 'order' : 'orders' }}</span>
+            </li>
+          }
+        </ol>
+        <div class="axis small muted" aria-hidden="true">
+          <span>{{ bars()[0]?.date | date: 'd MMM' }}</span><span>Today</span>
+        </div>
+        <details class="small">
+          <summary>Show as a table</summary>
+          <div class="table-frame">
+            <table class="table">
+              <thead><tr><th scope="col">Day</th><th scope="col" class="num">Orders</th><th scope="col" class="num">Sales</th></tr></thead>
+              <tbody>
+                @for (b of bars(); track b.date) {
+                  <tr><th scope="row">{{ b.date | date: 'EEE d MMM' }}</th><td class="num">{{ b.orders }}</td><td class="num">{{ b.revenue | number: '1.2-2' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel" aria-labelledby="attention-title">
+        <h2 id="attention-title">Needs your attention</h2>
+        @if (tenant()?.isActive === false) {
+          <p class="alert small">This store is inactive: its own staff cannot sign in.</p>
+        }
+        @if (d.newOrders > 0) {
+          <a class="alert small" [routerLink]="['/', tenant()?.slug, 'orders']">
+            <b>{{ d.newOrders }}</b><span>new {{ d.newOrders === 1 ? 'order' : 'orders' }} to confirm</span>
+          </a>
+        }
+        @if (d.toShip > 0) {
+          <a class="alert small" [routerLink]="['/', tenant()?.slug, 'orders']">
+            <b>{{ d.toShip }}</b><span>confirmed {{ d.toShip === 1 ? 'order' : 'orders' }} to ship</span>
+          </a>
+        }
+        @if (d.outOfStock > 0) {
+          <a class="alert small" [routerLink]="['/', tenant()?.slug, 'products']">
+            <b>{{ d.outOfStock }}</b><span>{{ d.outOfStock === 1 ? 'product' : 'products' }} out of stock</span>
+          </a>
+        }
+        @if (d.lowStock > 0) {
+          <a class="alert small" [routerLink]="['/', tenant()?.slug, 'products']">
+            <b>{{ d.lowStock }}</b><span>{{ d.lowStock === 1 ? 'product' : 'products' }} running low</span>
+          </a>
+        }
+        @if (d.inactiveStaff > 0) {
+          <a class="alert small" [routerLink]="['/', tenant()?.slug, 'staff']">
+            <b>{{ d.inactiveStaff }}</b><span>deactivated staff {{ d.inactiveStaff === 1 ? 'account' : 'accounts' }}</span>
+          </a>
+        }
+        @if (calm()) {
+          <p class="small muted">Nothing needs your attention.</p>
+        }
+      </section>
+
+      <section class="panel wide" aria-labelledby="recent-title">
+        <div class="panel-head">
+          <h2 id="recent-title">Latest orders</h2>
+          <a class="small" [routerLink]="['/', tenant()?.slug, 'orders']">All orders</a>
+        </div>
+        @if (d.recentOrders.length) {
+          <div class="table-frame">
+            <table class="table">
+              <thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col" class="num">Total</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                @for (o of d.recentOrders; track o.id) {
+                  <tr>
+                    <th scope="row"><b>#{{ o.number }}</b> {{ o.customerName }}</th>
+                    <td>{{ o.createdAt | date: 'd MMM, HH:mm' }}</td>
+                    <td class="num">{{ o.total | number: '1.2-2' }}</td>
+                    <td><span class="pill" [class.solid]="o.status === 'New'">{{ o.status }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="small muted">No orders yet. They show up here as soon as a customer orders from your store.</p>
+        }
+      </section>
+
+      <section class="panel" aria-labelledby="low-title">
+        <h2 id="low-title">Running low</h2>
+        @for (p of d.runningLow; track p.id) {
+          <div class="low small">
+            <span>{{ p.name }}<span class="muted"> · {{ p.sku }}</span></span>
+            <b>{{ p.stockQuantity === 0 ? 'Out of stock' : p.stockQuantity + ' left' }}</b>
+          </div>
+        } @empty {
+          <p class="small muted">Every product on sale has more than 5 in stock.</p>
+        }
+      </section>
+    </div>
   } @else {
     <p class="muted">Loading…</p>
   }

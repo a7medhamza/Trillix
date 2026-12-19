@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Trillix.Api.Auth;
@@ -6,6 +7,7 @@ using Trillix.Api.Endpoints;
 using Trillix.Application;
 using Trillix.Infrastructure;
 using Trillix.Infrastructure.Persistence;
+using Trillix.Infrastructure.Persistence.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,19 +19,31 @@ builder.Services
     .AddInfrastructure(builder.Configuration, imagesPath)
     .AddTrillixAuthentication(builder.Configuration);
 
-builder.Services.AddProblemDetails();   // every error response uses the RFC 9457 ProblemDetails format
+// Every error response uses the RFC 9457 ProblemDetails format. Database clashes get a sentence the apps can show.
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c => c.ProblemDetails.Detail ??= c.Exception switch
+{
+    DbUpdateConcurrencyException => "Someone else changed this at the same moment. Reload it and try again.",
+    DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
+        "Someone else saved the same thing at the same moment. Reload and try again.",
+    SqlException { Number: OrderRepository.StoreLockTimeout } => "The store is busy right now. Please try again in a moment.",
+    _ => null
+});
 builder.Services.AddValidation();       // checks the DataAnnotations on request types before the endpoint runs
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // shortcut: keyed on the connection address; behind a proxy (Azure, nginx) add ForwardedHeaders first, or every shopper shares one limit.
-    o.AddPolicy(StorefrontEndpoints.PlaceOrderPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = builder.Configuration.GetValue("RateLimits:OrdersPerMinute", 10),
-            Window = TimeSpan.FromMinutes(1)
-        }));
+    // Keyed on the caller's address. Behind a proxy (Vercel, Azure, the storefront server) set
+    // ASPNETCORE_FORWARDEDHEADERS_ENABLED=true so that address comes from X-Forwarded-For; otherwise everyone shares one limit.
+    void PerAddress(string policy, string setting, int perMinute) =>
+        o.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Configuration.GetValue(setting, perMinute),
+                Window = TimeSpan.FromMinutes(1)
+            }));
+    PerAddress(StorefrontEndpoints.PlaceOrderPolicy, "RateLimits:OrdersPerMinute", 10);
+    PerAddress(AdminAuthEndpoints.LoginPolicy, "RateLimits:LoginsPerMinute", 10);   // each try costs ~19 MB of Argon2
 });
 
 var app = builder.Build();
@@ -41,6 +55,10 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     StatusCodeSelector = ex => ex switch
     {
         DbUpdateConcurrencyException => StatusCodes.Status409Conflict,
+        // Two saves of the same SKU, slug or email at once: the unique index stops the second one.
+        DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } => StatusCodes.Status409Conflict,
+        // Waited too long for the per-store order lock: busy, not broken.
+        SqlException { Number: OrderRepository.StoreLockTimeout } => StatusCodes.Status503ServiceUnavailable,
         BadHttpRequestException bad => bad.StatusCode,
         _ => StatusCodes.Status500InternalServerError
     }
@@ -63,4 +81,5 @@ app.MapProductEndpoints();
 app.MapTenantEndpoints();
 app.MapStorefrontEndpoints();
 app.MapOrderEndpoints();
+app.MapDashboardEndpoints();
 app.Run();
