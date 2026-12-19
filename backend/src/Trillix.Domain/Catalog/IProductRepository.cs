@@ -18,4 +18,10 @@ public interface IProductRepository
     /// <summary>Soft-deletes the product when changes are saved.</summary>
     void Remove(Product product);
     void AddImage(ProductImage image);
+
+    /// <summary>Soft-deletes the image when changes are saved.</summary>
+    void RemoveImage(ProductImage image);
+
+    /// <summary>Locks the product row until the transaction ends, so two photo changes can't both pass the same count check.</summary>
+    Task LockAsync(Guid id, CancellationToken ct);
 }

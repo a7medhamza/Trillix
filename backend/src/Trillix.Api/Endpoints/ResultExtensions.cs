@@ -15,4 +15,7 @@ internal static class ResultExtensions
 
     public static IResult ToNoContent(this Result result) =>
         result.Status == ResultStatus.Ok ? Results.NoContent() : result.ToProblem();
+
+    public static IResult ToOk<T>(this Result<T> result) =>
+        result.Status == ResultStatus.Ok ? Results.Ok(result.Value) : result.ToProblem();
 }

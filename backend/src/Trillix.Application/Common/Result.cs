@@ -30,4 +30,7 @@ public sealed class Result<T> : Result
     public static new Result<T> NotFound() => new(ResultStatus.NotFound, default, null);
     public static new Result<T> Conflict(string error) => new(ResultStatus.Conflict, default, error);
     public static new Result<T> Invalid(string error) => new(ResultStatus.Invalid, default, error);
+
+    /// <summary>Carries a failure (not found, conflict, invalid) over to a result that would have held a value.</summary>
+    public static Result<T> Fail(Result failure) => new(failure.Status, default, failure.Error);
 }

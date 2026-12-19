@@ -57,6 +57,7 @@ describe('Products', () => {
       description: 'Light summer shirt',
       lastChangedAt: '2026-12-14T10:00:00Z',
       lastChangedBy: 'Karim Haddad',
+      rowVersion: 'AAAAAAAAB9E=',
     });
     await fixture.whenStable();
     expect(page.querySelector('aside h2')?.textContent).toContain('Edit · Linen shirt');
@@ -72,6 +73,72 @@ describe('Products', () => {
       stockQuantity: 62,
       description: 'Light summer shirt',
       isActive: true,
+      rowVersion: 'AAAAAAAAB9E=',
     });
+  });
+
+  // The file input, as the component sees it after a pick.
+  const picked = (...names: string[]) =>
+    ({ files: names.map((n) => new File(['x'], n, { type: 'image/png' })), value: 'C:\\fakepath\\x' }) as unknown as HTMLInputElement;
+
+  it('requires a photo to add a product, then sends the fields and photos in one form', async () => {
+    URL.createObjectURL ??= () => 'blob:preview';
+    URL.revokeObjectURL ??= () => undefined;
+    const { fixture, page } = await render();
+    page.querySelector<HTMLButtonElement>('.page-header button')!.click();
+    await fixture.whenStable();
+    page.querySelector('aside form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(page.querySelector('aside .error')?.textContent).toBe('Add at least one photo.');
+    http.expectNone('/api/tenant/products');
+
+    const component = fixture.componentInstance as unknown as { pick(i: HTMLInputElement): void; name: { set(v: string): void } };
+    component.pick(picked('front.png', 'back.png'));
+    component.name.set('Linen trousers');
+    await fixture.whenStable();
+    expect(page.querySelectorAll('.gallery li').length).toBe(2);
+    expect(page.querySelector('.gallery li.is-main')?.textContent).toContain('Main');
+
+    page.querySelector('aside form')!.dispatchEvent(new Event('submit'));
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/tenant/products');
+    const form = req.request.body as FormData;
+    expect(form.get('name')).toBe('Linen trousers');
+    expect(form.get('stockQuantity')).toBe('0');
+    expect((form.getAll('images') as File[]).map((f) => f.name)).toEqual(['front.png', 'back.png']);
+  });
+
+  it('changes photos without touching the form, and keeps the last photo', async () => {
+    const { fixture, page } = await render();
+    page.querySelector<HTMLButtonElement>('button[aria-label="Edit Linen shirt"]')!.click();
+    const photos = [
+      { id: 'a', fileName: 'a.png', isPrimary: true, sortOrder: 0 },
+      { id: 'b', fileName: 'b.png', isPrimary: false, sortOrder: 1 },
+    ];
+    http.expectOne('/api/tenant/products/1').flush({
+      ...shirt, images: photos, description: null, lastChangedAt: '2026-12-14T10:00:00Z', lastChangedBy: null, rowVersion: 'AAAAAAAAB9E=',
+    });
+    await fixture.whenStable();
+    const stock = page.querySelector<HTMLInputElement>('input[name=stock]')!;
+    stock.value = '61';
+    stock.dispatchEvent(new Event('input'));
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Make photo 2 the main one"]')!.click();
+    http.expectOne((r) => r.method === 'PUT' && r.url === '/api/tenant/products/1/images/b/primary')
+      .flush([{ ...photos[0], isPrimary: false }, { ...photos[1], isPrimary: true }]);
+    http.expectOne('/api/tenant/products').flush([shirt, scarf]);
+    await fixture.whenStable();
+    expect(page.querySelector('.gallery li.is-main img')?.getAttribute('src')).toBe('/media/products/b.png');
+    expect(page.querySelector<HTMLInputElement>('input[name=stock]')!.value).toBe('61');   // what was typed stays
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    page.querySelector<HTMLButtonElement>('button[aria-label="Delete photo 1"]')!.click();
+    http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/tenant/products/1/images/a').flush([{ ...photos[1], isPrimary: true }]);
+    http.expectOne('/api/tenant/products').flush([shirt, scarf]);
+    await fixture.whenStable();
+    expect(page.querySelector<HTMLButtonElement>('button[aria-label="Delete photo 1"]')!.disabled).toBe(true);
+
+    page.querySelector('aside form')!.dispatchEvent(new Event('submit'));
+    const save = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/tenant/products/1');
+    expect(save.request.body).toMatchObject({ stockQuantity: 61, rowVersion: 'AAAAAAAAB9E=' });
   });
 });

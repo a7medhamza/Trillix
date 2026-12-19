@@ -68,19 +68,52 @@
       </button>
     </div>
 
-    <div class="photo">
-      @if (photo(); as src) {
-        <img [src]="src" [alt]="editing()!.name" />
+    <section class="photos" aria-labelledby="photos-title">
+      <h3 id="photos-title" class="small">Photos <span class="muted">· {{ photoCount() }} of {{ maxPhotos }}</span></h3>
+      @if (editing()) {
+        <ul class="gallery">
+          @for (image of images(); track image.id; let i = $index) {
+            <li [class.is-main]="image.isPrimary">
+              <img [src]="mediaUrl(image.fileName)" [alt]="'Photo ' + (i + 1) + (image.isPrimary ? ', main' : '')" />
+              @if (image.isPrimary) {
+                <span class="badge small">Main</span>
+              }
+              <div class="photo-actions">
+                @if (!image.isPrimary) {
+                  <button type="button" class="link small" [disabled]="busy()" (click)="makeMain(image)" [attr.aria-label]="'Make photo ' + (i + 1) + ' the main one'">Make main</button>
+                }
+                <button type="button" class="link small" [disabled]="busy() || images().length === 1" (click)="deletePhoto(image)"
+                  [attr.aria-label]="'Delete photo ' + (i + 1)" [title]="images().length === 1 ? 'A product needs at least one photo' : ''">Delete</button>
+              </div>
+            </li>
+          } @empty {
+            <li class="empty small muted">No photo yet: shoppers need at least one. Add one below.</li>
+          }
+        </ul>
       } @else {
-        <span class="small muted">{{ editing() ? 'No photo yet' : 'Add a photo after the product is created' }}</span>
+        <ul class="gallery">
+          @for (photo of picked(); track photo.url; let i = $index) {
+            <li [class.is-main]="i === 0">
+              <img [src]="photo.url" [alt]="photo.file.name" />
+              @if (i === 0) {
+                <span class="badge small">Main</span>
+              }
+              <div class="photo-actions">
+                <button type="button" class="link small" (click)="unpick(photo)" [attr.aria-label]="'Remove ' + photo.file.name">Remove</button>
+              </div>
+            </li>
+          } @empty {
+            <li class="empty small muted">At least one photo is required. The first one is the main photo.</li>
+          }
+        </ul>
       }
-    </div>
-    @if (editing()) {
-      <label class="upload small">
-        <input #file type="file" accept=".jpg,.jpeg,.png,.webp" (change)="upload(file)" [disabled]="busy()" />
-        <span>Upload photo (JPG, PNG or WEBP, max 5 MB)</span>
-      </label>
-    }
+      @if (photoCount() < maxPhotos) {
+        <label class="upload small">
+          <input #file type="file" multiple accept=".jpg,.jpeg,.png,.webp" (change)="pick(file)" [disabled]="busy()" />
+          <span>Add photos: JPG, PNG or WEBP, up to 5 MB each</span>
+        </label>
+      }
+    </section>
 
     <form (ngSubmit)="save()">
       <label class="field">Name <input name="name" [(ngModel)]="name" required maxlength="200" /></label>

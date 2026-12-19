@@ -113,6 +113,17 @@ describe('Orders', () => {
     confirm.mockRestore();
   });
 
+  it('offers cancelling a shipped order as a return, and says to wait for the items', async () => {
+    const { fixture, page } = await render();
+    await openFirst(fixture, page, details('Shipped', ['Delivered', 'Cancelled']));
+    const buttons = page.querySelectorAll<HTMLButtonElement>('.drawer-actions button');
+    expect([...buttons].map((b) => b.textContent!.trim())).toEqual(['Mark as delivered', 'Cancel order']);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    buttons[1].click();
+    expect(confirm).toHaveBeenCalledWith("Cancel order #3? Do this once the returned items have arrived: they go back into stock. This can't be undone.");
+    confirm.mockRestore();
+  });
+
   it('shows why a change was refused and shows the order as it is now', async () => {
     const { fixture, page } = await render();
     await openFirst(fixture, page, details('Confirmed', ['Shipped', 'Cancelled']));

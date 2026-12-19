@@ -122,7 +122,8 @@ export class Orders implements OnInit {
   move(status: Status): void {
     const order = this.selected();
     if (!order) return;
-    if (status === 'Cancelled' && !confirm(`Cancel order #${order.number}? Its items go back into stock. This can't be undone.`)) return;
+    const back = order.status === 'Shipped' ? 'Do this once the returned items have arrived: they go back into stock.' : 'Its items go back into stock.';
+    if (status === 'Cancelled' && !confirm(`Cancel order #${order.number}? ${back} This can't be undone.`)) return;
 
     this.busy.set(true);
     this.error.set('');

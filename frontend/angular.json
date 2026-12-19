@@ -108,7 +108,7 @@
             "server": "projects/storefront/src/main.server.ts",
             "outputMode": "server",
             "security": {
-              "allowedHosts": []
+              "allowedHosts": ["localhost"]
             },
             "ssr": {
               "entry": "projects/storefront/src/server.ts"

@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { errorMessage } from '../auth';
 
 interface ProductImage {
@@ -24,12 +25,22 @@ interface ProductDetails extends Product {
   description: string | null;
   lastChangedAt: string;
   lastChangedBy: string | null;
+  /** Sent back on save: the server refuses it if the product changed since (a sale, another edit). */
+  rowVersion: string;
 }
 
 type Tab = 'all' | 'active' | 'inactive' | 'out';
 
 // The server takes the tenant from the token.
 const API = '/api/tenant/products';
+/** Same limit as the server's ProductService.MaxImagesPerProduct. */
+export const MAX_PHOTOS = 10;
+
+/** A photo picked for a new product, with a preview URL to revoke once it is gone. */
+interface PickedPhoto {
+  file: File;
+  url: string;
+}
 
 /** A tenant's catalog at /{slug}/products: tabs, a list, and a drawer to add or edit. */
 @Component({
@@ -81,11 +92,14 @@ export class Products implements OnInit {
   protected readonly stock = signal<number | null>(0);
   protected readonly description = signal('');
   protected readonly isActive = signal(true);
-  protected readonly photo = computed(() => {
-    const images = this.editing()?.images ?? [];
-    const image = images.find((i) => i.isPrimary) ?? images[0];
-    return image ? `/media/products/${image.fileName}` : null;
-  });
+
+  /** Editing: the product's photos, updated by each photo change without touching the form or its row version. */
+  protected readonly images = signal<ProductImage[]>([]);
+  /** Adding: photos picked so far; the first becomes the main one. */
+  protected readonly picked = signal<PickedPhoto[]>([]);
+  protected readonly photoCount = computed(() => (this.editing() ? this.images().length : this.picked().length));
+  protected readonly maxPhotos = MAX_PHOTOS;
+  protected readonly mediaUrl = (fileName: string) => `/media/products/${fileName}`;
 
   ngOnInit(): void {
     this.load();
@@ -106,6 +120,7 @@ export class Products implements OnInit {
 
   add(): void {
     this.editing.set(null);
+    this.clearPicked();
     this.fill('', '', null, 0, '', true);
     this.drawerOpen.set(true);
   }
@@ -116,6 +131,7 @@ export class Products implements OnInit {
     this.http.get<ProductDetails>(`${API}/${p.id}`).subscribe({
       next: (d) => {
         this.editing.set(d);
+        this.images.set(d.images);
         this.fill(d.name, d.sku, d.price, d.stockQuantity, d.description ?? '', d.isActive);
         this.drawerOpen.set(true);
       },
@@ -124,6 +140,7 @@ export class Products implements OnInit {
   }
 
   close(): void {
+    this.clearPicked();
     this.drawerOpen.set(false);
     this.editing.set(null);
     this.error.set('');
@@ -138,8 +155,13 @@ export class Products implements OnInit {
       stockQuantity: this.stock() ?? 0,
       description: this.description(),
       isActive: this.isActive(),
+      ...(id ? { rowVersion: this.editing()!.rowVersion } : {}),
     };
-    const request = id ? this.http.put(`${API}/${id}`, body) : this.http.post(API, body);
+    if (!id && this.picked().length === 0) {
+      this.error.set('Add at least one photo.');
+      return;
+    }
+    const request = id ? this.http.put(`${API}/${id}`, body) : this.http.post(API, this.newProductForm(body));
 
     this.busy.set(true);
     this.error.set('');
@@ -168,28 +190,68 @@ export class Products implements OnInit {
     });
   }
 
-  upload(input: HTMLInputElement): void {
+  /** Adding: keep the picked files to send with the form. Editing: upload them now. */
+  pick(input: HTMLInputElement): void {
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    if (files.length === 0) return;
+    if (this.photoCount() + files.length > MAX_PHOTOS) {
+      this.error.set(`A product can have at most ${MAX_PHOTOS} photos.`);
+      return;
+    }
+    this.error.set('');
     const product = this.editing();
-    const file = input.files?.[0];
-    if (!product || !file) return;
+    if (!product) {
+      this.picked.update((list) => [...list, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+      return;
+    }
     const form = new FormData();
-    form.append('file', file);
+    for (const file of files) form.append('images', file);
+    this.photoChange(this.http.post<ProductImage[]>(`${API}/${product.id}/images`, form));
+  }
 
+  unpick(photo: PickedPhoto): void {
+    URL.revokeObjectURL(photo.url);
+    this.picked.update((list) => list.filter((p) => p !== photo));
+  }
+
+  makeMain(image: ProductImage): void {
+    this.photoChange(this.http.put<ProductImage[]>(`${API}/${this.editing()!.id}/images/${image.id}/primary`, {}));
+  }
+
+  deletePhoto(image: ProductImage): void {
+    if (!confirm('Delete this photo? Shoppers will no longer see it.')) return;
+    this.photoChange(this.http.delete<ProductImage[]>(`${API}/${this.editing()!.id}/images/${image.id}`));
+  }
+
+  /** Photo changes answer with the photos as they are now; the form keeps what was typed. */
+  private photoChange(request: Observable<ProductImage[]>): void {
     this.busy.set(true);
     this.error.set('');
-    this.http.post(`${API}/${product.id}/images`, form).subscribe({
-      next: () => {
+    request.subscribe({
+      next: (images) => {
         this.busy.set(false);
-        input.value = '';
-        this.edit(product); // reload the photo and "last changed"
+        this.images.set(images);
         this.load();
       },
       error: (err) => {
         this.busy.set(false);
-        input.value = '';
         this.error.set(errorMessage(err));
       },
     });
+  }
+
+  /** The new product as a form: its fields and its photos go in one request. */
+  private newProductForm(fields: Record<string, string | number | boolean>): FormData {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.append(name, String(value));
+    for (const photo of this.picked()) form.append('images', photo.file);
+    return form;
+  }
+
+  private clearPicked(): void {
+    for (const photo of this.picked()) URL.revokeObjectURL(photo.url);
+    this.picked.set([]);
   }
 
   private fill(name: string, sku: string, price: number | null, stock: number, description: string, isActive: boolean): void {

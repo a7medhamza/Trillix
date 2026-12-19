@@ -227,6 +227,26 @@ npm run start:storefront   # http://localhost:4300
 
 `/api` and `/media` are proxied to the backend on port 5215 during development.
 
+### Deployment settings
+
+Both apps call the API on their own origin (`/api`, `/media`), so in production something must forward those
+paths to `Trillix.Api`: a rewrite on the host (Vercel, Azure Static Web Apps), or the storefront server itself.
+
+| Where | Setting | Why |
+|---|---|---|
+| API | `Jwt__SigningKey` (32+ random characters) | Signs every login. The API refuses to start without it. |
+| API | `ConnectionStrings__Default`, `Storage__ImagesPath` | Database, and a folder that survives restarts for product photos. |
+| API | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | Behind a proxy, takes the caller's address from `X-Forwarded-For`, so order and login limits are per shopper, not shared. Only set it when the API can be reached through the proxy alone: a caller who reaches it directly could fake the header. |
+| API | `RateLimits__OrdersPerMinute`, `RateLimits__LoginsPerMinute` | Optional, per address; both default to 10. |
+| Storefront server | `NG_ALLOWED_HOSTS` (for example `shop.example.com`) | Angular SSR only serves host names it knows; others get 400. `localhost` is allowed in `angular.json`. |
+| Storefront server | `API_URL` (for example `https://api.example.com`) | Renders pages by calling the API directly, and forwards the browser's `/api` and `/media` calls to it. Leave unset if the host already rewrites them. |
+| Admin app | rewrite `/api/*` and `/media/*` to the API | It is static files, with no server of its own. |
+
+```bash
+npm run build:all
+NG_ALLOWED_HOSTS=shop.example.com API_URL=https://api.example.com PORT=4000 node dist/storefront/server/server.mjs
+```
+
 ---
 
 ## API overview
@@ -263,10 +283,12 @@ The catalog of the tenant in the caller's token. SKU and slug are unique per ten
 |---|---|---|
 | `GET` | `/api/tenant/products` | List products (with `images[]`), excludes soft-deleted |
 | `GET` | `/api/tenant/products/{id}` | Single product with images, description, `lastChangedAt` and `lastChangedBy` |
-| `POST` | `/api/tenant/products` | Create: `name`, `sku`, `price`, `stockQuantity`, `description`, `isActive`. The slug is made from the name |
-| `PUT` | `/api/tenant/products/{id}` | Update the same fields. The slug is kept, so storefront links stay stable |
+| `POST` | `/api/tenant/products` | Create (`multipart/form-data`): `name`, `sku`, `price`, `stockQuantity`, `description`, `isActive`, and 1 to 10 `images`. The first photo is the main one. The slug is made from the name |
+| `PUT` | `/api/tenant/products/{id}` | Update the same fields (JSON, with the `rowVersion` read from GET). The slug is kept, so storefront links stay stable |
 | `DELETE` | `/api/tenant/products/{id}` | Soft delete (its SKU stays taken) |
-| `POST` | `/api/tenant/products/{id}/images` | Upload image (`multipart/form-data`, field `file`, max 5 MB, JPG/PNG/WEBP) |
+| `POST` | `/api/tenant/products/{id}/images` | Add photos (`multipart/form-data`, field `images`, one or more, max 5 MB each, JPG/PNG/WEBP, 10 per product). Answers with the photos |
+| `DELETE` | `/api/tenant/products/{id}/images/{imageId}` | Delete a photo; 409 for the last one. If it was the main photo, the next one becomes main |
+| `PUT` | `/api/tenant/products/{id}/images/{imageId}/primary` | Make this the main photo, shown first to shoppers |
 
 Static product images: `/media/products/{fileName}`.
 
