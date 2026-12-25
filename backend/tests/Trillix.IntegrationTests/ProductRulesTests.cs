@@ -1,0 +1,86 @@
+using System.Net;
+using System.Net.Http.Json;
+
+namespace Trillix.IntegrationTests;
+
+public class ProductRulesTests(ApiFixture api)
+{
+    [Fact]
+    public async Task A_stale_edit_does_not_undo_a_sale()
+    {
+        var shop = await api.NewShopAsync();
+        var id = await shop.CreateProductAsync("P-1", stock: 5);
+        var opened = await shop.ProductAsync(id);
+        await (await Shop.OrderAsync(api.Anonymous(), shop.Slug, id)).JsonAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, (await shop.SaveProductAsync(opened, stock: 5)).StatusCode);
+        Assert.Equal(4, await shop.StockAsync(id));
+    }
+
+    [Fact]
+    public async Task Adding_a_photo_keeps_an_open_form_valid()
+    {
+        var shop = await api.NewShopAsync();
+        var id = await shop.CreateProductAsync("P-1", stock: 5);
+        var opened = await shop.ProductAsync(id);
+        await (await shop.Client.PostAsync($"/api/tenant/products/{id}/images", ApiFixture.Photos(1))).JsonAsync();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await shop.SaveProductAsync(opened, stock: 9)).StatusCode);
+        Assert.Equal(9, await shop.StockAsync(id));
+    }
+
+    [Fact]
+    public async Task A_deleted_products_sku_stays_taken()
+    {
+        var shop = await api.NewShopAsync();
+        var id = await shop.CreateProductAsync("P-1", stock: 5);
+        Assert.Equal(HttpStatusCode.NoContent, (await shop.Client.DeleteAsync($"/api/tenant/products/{id}")).StatusCode);
+
+        var again = await shop.Client.PostAsync("/api/tenant/products", ApiFixture.ProductForm("Other name", "P-1", stock: 1));
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_deleted_product_cannot_be_ordered_but_its_order_can_be_cancelled()
+    {
+        var shop = await api.NewShopAsync();
+        var id = await shop.CreateProductAsync("P-1", stock: 5);
+        await (await Shop.OrderAsync(api.Anonymous(), shop.Slug, id)).JsonAsync();
+        await shop.Client.DeleteAsync($"/api/tenant/products/{id}");
+
+        Assert.Equal(HttpStatusCode.Conflict, (await Shop.OrderAsync(api.Anonymous(), shop.Slug, id)).StatusCode);
+
+        var order = Assert.Single((await shop.Client.GetJsonAsync("/api/tenant/orders")).EnumerateArray());
+        var cancelled = await shop.Client.PutAsJsonAsync(
+            $"/api/tenant/orders/{order.GetProperty("id").GetGuid()}/status", new { status = "Cancelled" });
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_photo_is_served_until_it_is_deleted()
+    {
+        var shop = await api.NewShopAsync();
+        var id = await shop.CreateProductAsync("P-1", stock: 5, photos: 2);
+        var photo = (await shop.ProductAsync(id)).GetProperty("images")[0];
+        var url = $"/media/products/{photo.GetProperty("fileName").GetString()}";
+
+        Assert.Equal(HttpStatusCode.OK, (await api.Anonymous().GetAsync(url)).StatusCode);
+        await (await shop.Client.DeleteAsync($"/api/tenant/products/{id}/images/{photo.GetProperty("id").GetGuid()}")).JsonAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Anonymous().GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancelling_an_order_restores_stock()
+    {
+        var shop = await api.NewShopAsync();
+        var id = await shop.CreateProductAsync("P-1", stock: 5);
+        await (await Shop.OrderAsync(api.Anonymous(), shop.Slug, id, quantity: 2)).JsonAsync();
+        Assert.Equal(3, await shop.StockAsync(id));
+
+        var orderId = (await shop.Client.GetJsonAsync("/api/tenant/orders"))[0].GetProperty("id").GetGuid();
+        var cancelled = await shop.Client.PutAsJsonAsync($"/api/tenant/orders/{orderId}/status", new { status = "Cancelled" });
+
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+        Assert.Equal(5, await shop.StockAsync(id));
+    }
+}

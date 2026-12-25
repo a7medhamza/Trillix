@@ -70,12 +70,15 @@ they share only the HTTP API contract.
 Trillix/
 ├── backend/                     .NET solution (open backend/Trillix.slnx)
 │   ├── Trillix.slnx
-│   └── src/
-│       ├── Trillix.Domain/          Entities, repository interfaces, IUnitOfWork
-│       ├── Trillix.Application/     Use-case services, ports, results
-│       ├── Trillix.Infrastructure/  EF Core, migrations, repositories, Argon2, JWT, file storage
-│       ├── Trillix.Api/             Minimal API endpoints, authentication, composition root
-│       └── Trillix.Migration/       Console app that applies the SQL scripts in Scripts/ (schema + seed data)
+│   ├── src/
+│   │   ├── Trillix.Domain/          Entities, repository interfaces, IUnitOfWork
+│   │   ├── Trillix.Application/     Use-case services, ports, results
+│   │   ├── Trillix.Infrastructure/  EF Core, migrations, repositories, Argon2, JWT, file storage
+│   │   ├── Trillix.Api/             Minimal API endpoints, authentication, composition root
+│   │   └── Trillix.Migration/       Console app that applies the SQL scripts in Scripts/ (schema + seed data)
+│   └── tests/
+│       ├── Trillix.UnitTests/         Business rules, no database
+│       └── Trillix.IntegrationTests/  The real API on a throwaway SQL Server database
 ├── frontend/                    Angular workspace (open frontend/ in your editor)
 │   └── projects/
 │       ├── merchant-admin/          Merchant dashboard (browser app)
@@ -134,12 +137,12 @@ Rules:
 ## Tech stack
 
 **Backend**: .NET 10, ASP.NET Core Minimal APIs, EF Core (Code First) with SQL Server, JWT Bearer
-authentication, Argon2 (`Konscious.Security.Cryptography.Argon2`).
+authentication, Argon2 (`Konscious.Security.Cryptography.Argon2`), xUnit v3.
 
 **Frontend**: Angular 22 (standalone components, signals), Angular SSR for the storefront, Vitest.
 
 **Planned**: Tailwind CSS + DaisyUI in Angular, FluentValidation, Serilog, Redis caching,
-integration tests with Testcontainers, Docker, Azure deployment.
+Docker, Azure deployment.
 
 ---
 
@@ -215,6 +218,21 @@ The runner reads the same settings as `Trillix.Api`: the API's `appsettings.json
 environment variables (for example `ConnectionStrings__Default`) and command-line arguments override them.
 
 Apply schema changes through scripts only, not manual edits in SSMS.
+
+### Tests
+
+Run them from `backend/`, where `global.json` selects the test runner:
+
+```bash
+dotnet test --project tests/Trillix.UnitTests          # business rules: seconds, no database
+dotnet test --project tests/Trillix.IntegrationTests   # the real API on a real database
+dotnet test --solution Trillix.slnx                    # both, as GitHub does when a pull request changes backend/
+```
+
+The integration tests create a `TrillixTests_…` database with the migration scripts and drop it at the end. They
+never read your user secrets' database or photo folder. They use SQL Server Express (`.\SQLEXPRESS`) with Windows
+sign-in; for another server, set `TRILLIX_TEST_SQL` to a connection string without a database. Stop a locally
+running API first: it locks the files being built. A run that is killed can leave its database behind; it is safe to drop.
 
 ### Frontend
 

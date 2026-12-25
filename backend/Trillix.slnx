@@ -6,4 +6,8 @@
     <Project Path="src/Trillix.Infrastructure/Trillix.Infrastructure.csproj" />
     <Project Path="src/Trillix.Migration/Trillix.Migration.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Trillix.IntegrationTests/Trillix.IntegrationTests.csproj" />
+    <Project Path="tests/Trillix.UnitTests/Trillix.UnitTests.csproj" />
+  </Folder>
 </Solution>
