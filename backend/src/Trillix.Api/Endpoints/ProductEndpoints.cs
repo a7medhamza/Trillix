@@ -75,13 +75,15 @@ public sealed record ProductRequest(
 }
 
 /// <summary>Create: the same fields as <see cref="ProductRequest"/>, sent as a form next to the photos.</summary>
-public sealed record NewProductForm(
-    [StringLength(200)] string? Name,
-    [StringLength(4000)] string? Description,
-    [StringLength(50)] string? Sku,
-    decimal Price,
-    int StockQuantity,
-    bool IsActive = true)
+// Properties, not constructor parameters: form binding answers a bare 400 when any constructor parameter is missing.
+public sealed record NewProductForm
 {
+    [StringLength(200)] public string? Name { get; init; }
+    [StringLength(4000)] public string? Description { get; init; }
+    [StringLength(50)] public string? Sku { get; init; }
+    public required decimal Price { get; init; }
+    public required int StockQuantity { get; init; }
+    public bool IsActive { get; init; } = true;
+
     public ProductCommand ToCommand() => new(Name, Description, Sku, Price, StockQuantity, IsActive);
 }

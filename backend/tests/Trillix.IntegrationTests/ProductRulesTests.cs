@@ -1,10 +1,39 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Trillix.IntegrationTests;
 
 public class ProductRulesTests(ApiFixture api)
 {
+    [Fact]
+    public async Task The_description_is_optional()
+    {
+        var shop = await api.NewShopAsync();
+        var id = await shop.CreateProductAsync("P-1", stock: 5);   // the test form has no description
+        Assert.Equal(JsonValueKind.Null, (await shop.ProductAsync(id)).GetProperty("description").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(null, "10", "name")]        // the answer says what is wrong
+    [InlineData("201", "10", "name")]       // longer than the column
+    [InlineData("Lamp", null, "")]          // never saved as a free product
+    public async Task A_missing_or_too_long_field_is_refused(string? name, string? price, string mentions)
+    {
+        var shop = await api.NewShopAsync();
+        var form = ApiFixture.Photos(1);
+        if (name is not null) form.Add(new StringContent(name == "201" ? new string('x', 201) : name), "name");
+        if (price is not null) form.Add(new StringContent(price), "price");
+        form.Add(new StringContent("P-1"), "sku");
+        form.Add(new StringContent("5"), "stockQuantity");
+
+        var response = await shop.Client.PostAsync("/api/tenant/products", form);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(mentions, await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, (await shop.Client.GetJsonAsync("/api/tenant/products")).GetArrayLength());
+    }
+
     [Fact]
     public async Task A_stale_edit_does_not_undo_a_sale()
     {
