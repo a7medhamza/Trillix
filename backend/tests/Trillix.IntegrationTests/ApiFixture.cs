@@ -147,7 +147,6 @@ public sealed class ApiFixture : IAsyncLifetime
         var form = Photos(photos);
         form.Add(new StringContent(name), "name");
         form.Add(new StringContent(sku), "sku");
-        form.Add(new StringContent("Test product"), "description");   // the API refuses the form without it
         form.Add(new StringContent(stock.ToString(CultureInfo.InvariantCulture)), "stockQuantity");
         form.Add(new StringContent(price.ToString(CultureInfo.InvariantCulture)), "price");
         form.Add(new StringContent("true"), "isActive");
