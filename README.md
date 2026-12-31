@@ -86,7 +86,7 @@ Trillix/
 │       ├── merchant-admin/          Platform console and store administration (browser app)
 │       ├── storefront/              Public shops (server-side rendering)
 │       └── api-client/              Placeholder for a shared API client, not used yet
-└── .github/workflows/           backend.yml and frontend.yml, each triggered only by its own folder
+└── .github/workflows/           backend.yml and frontend.yml test their own folder; deploy.yml is started by hand
 ```
 
 ### Tech stack
@@ -206,7 +206,7 @@ From `frontend/`:
 npm run test:all
 ```
 
-GitHub runs the build and the tests of a half when a pull request changes it.
+GitHub runs the build and the tests of a half when a pull request or a merge to `master` changes it.
 
 The integration tests create a `TrillixTests_…` database and drop it at the end; they never use your own database,
 photo folder or email settings. They expect SQL Server Express (`.\SQLEXPRESS`) with Windows sign-in; for another server,
@@ -237,6 +237,8 @@ New-Item "src/Trillix.Migration/Scripts/$(Get-Date -Format yyyyMMddHHmmss)_AddSo
 ---
 
 ## Deployment
+
+After the first deployment by hand, new versions go online from a button on GitHub: see [Deploying a new version](#deploying-a-new-version).
 
 There are four parts: a SQL Server database, the API (.NET 10), the storefront (a Node.js 24 server) and the admin app
 (static files). Both apps call the API on their own address (`/api`, `/media`), so something must forward those paths to it.
@@ -325,6 +327,31 @@ Turn on HTTPS before using a real password.
 | Settings | `API_URL`, `NG_ALLOWED_HOSTS` (the `onrender.com` name, without `https://`) | Three *rewrite* rules, in this order: `/api/*` → `https://<api>/api/*`, `/media/*` → `https://<api>/media/*`, `/*` → `/index.html` |
 
 **4. Links in emails.** Set `Email__StorefrontUrl` and `Email__AdminUrl` to the two Render addresses and restart the API.
+
+### Deploying a new version
+
+Merging to `master` only runs the tests. To put it online, open *Actions > deploy > Run workflow* on GitHub, and choose
+*everything*, *backend* or *frontend*.
+
+1. It refuses if the latest tests on `master` did not pass.
+2. **Backend**: it applies the new SQL scripts, uploads the API with Web Deploy, and checks that it answers. A failed
+   script stops it before the upload.
+3. **Frontend**: it starts both Render deployments. Render then builds the apps; follow them on its dashboard.
+
+It needs, under *Settings > Secrets and variables > Actions* on GitHub:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DATABASE_CONNECTION` | The *public* connection string, with *Remote access* enabled on the database |
+| Secret | `WEBDEPLOY_SITE` | The site's name on its *Deploy* page in MonsterASP.NET, such as `site1234`, with *WebDeploy* enabled |
+| Secret | `WEBDEPLOY_PASSWORD` | The Web Deploy password on the same page |
+| Secret | `RENDER_SHOP_HOOK`, `RENDER_ADMIN_HOOK` | Each Render service's *Settings > Deploy Hook* address |
+| Variable | `API_URL` | The API's address, such as `https://example.runasp.net`, without a `/` at the end |
+
+On Render, set *Settings > Auto-Deploy* to *Off* for both services, or they also deploy on every merge.
+
+The scripts run while the old API is still online, so a script must not remove or rename something the old version uses.
+Do that in a later release.
 
 ---
 
