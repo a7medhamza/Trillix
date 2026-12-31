@@ -55,11 +55,19 @@ jobs:
         env:
           ConnectionStrings__Default: ${{ secrets.DATABASE_CONNECTION }}
 
-      # DoNotDeleteRule: files that exist only on the server are left alone.
+      # While app_offline.htm is there, IIS stops the API: a running one locks its DLLs, and the upload fails.
+      # It is removed even after a failed upload. DoNotDeleteRule: files that exist only on the server are left alone.
       - name: Upload the API
         run: |
-          $dest = "contentPath='$env:SITE',computerName='https://$env:SITE.siteasp.net:8172/msdeploy.axd?site=$env:SITE',userName='$env:SITE',password='$env:PASSWORD',authType='Basic',includeAcls='False'"
-          & "C:\Program Files (x86)\IIS\Microsoft Web Deploy V3\msdeploy.exe" -verb:sync "-source:contentPath='$PWD\publish\api'" "-dest:$dest" -enableRule:DoNotDeleteRule -disableLink:AppPoolExtension -disableLink:ContentExtension -disableLink:CertificateExtension
+          $msdeploy = "C:\Program Files (x86)\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          $server = "computerName='https://$env:SITE.siteasp.net:8172/msdeploy.axd?site=$env:SITE',userName='$env:SITE',password='$env:PASSWORD',authType='Basic',includeAcls='False'"
+          "The shop is being updated. Please try again in a minute." | Out-File publish/app_offline.htm
+          & $msdeploy -verb:sync "-source:contentPath='$PWD\publish\app_offline.htm'" "-dest:contentPath='$env:SITE/app_offline.htm',$server"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $msdeploy -verb:sync "-source:contentPath='$PWD\publish\api'" "-dest:contentPath='$env:SITE',$server" -enableRule:DoNotDeleteRule -retryAttempts:30 -disableLink:AppPoolExtension -disableLink:ContentExtension -disableLink:CertificateExtension
+          $upload = $LASTEXITCODE
+          & $msdeploy -verb:delete "-dest:contentPath='$env:SITE/app_offline.htm',$server"
+          if ($upload -ne 0 -or $LASTEXITCODE -ne 0) { exit 1 }
         env:
           SITE: ${{ secrets.WEBDEPLOY_SITE }}
           PASSWORD: ${{ secrets.WEBDEPLOY_PASSWORD }}
