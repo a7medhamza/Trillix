@@ -7,6 +7,7 @@ import {
 import express from 'express';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { forwardedFor } from './forwarded-for';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
@@ -27,8 +28,7 @@ if (apiUrl) {
       for (const [name, value] of Object.entries(req.headers))
         if (value !== undefined && !skip.has(name)) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
       // The API limits orders and logins per shopper address, so pass on who is really calling.
-      const forwarded = req.headers['x-forwarded-for'];
-      headers.set('x-forwarded-for', [forwarded, req.socket.remoteAddress].filter(Boolean).join(', '));
+      headers.set('x-forwarded-for', forwardedFor(req.headers, req.socket.remoteAddress, process.env['RENDER'] === 'true'));
 
       const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
       const upstream = await fetch(new URL(req.originalUrl, apiUrl), {

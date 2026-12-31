@@ -13,6 +13,7 @@
     "test:all": "ng test merchant-admin --watch=false && ng test storefront --watch=false"
   },
   "private": true,
+  "engines": { "node": ">=24.0.0 <25.0.0" },
   "packageManager": "npm@11.19.1",
   "dependencies": {
     "@angular/common": "^22.3.0",

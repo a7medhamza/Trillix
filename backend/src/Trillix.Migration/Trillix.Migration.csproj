@@ -31,7 +31,8 @@
     <!-- Scripts ship inside the exe, so a deployment can never miss one. -->
     <EmbeddedResource Include="Scripts\*.sql" LogicalName="Scripts/%(Filename)%(Extension)" />
     <!-- One source of settings: the API's appsettings files are copied next to the exe. -->
-    <None Include="..\Trillix.Api\appsettings*.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Trillix.Api\appsettings*.json" Exclude="..\Trillix.Api\appsettings.Development.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Trillix.Api\appsettings.Development.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
 </Project>
