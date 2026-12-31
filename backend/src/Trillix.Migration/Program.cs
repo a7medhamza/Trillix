@@ -47,11 +47,13 @@ static async Task<int> RunAsync(string[] args, DateTime startedAt)
     // Same sources and order as Trillix.Api; the appsettings files are the API's, copied at build time.
     var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
         ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
-    var config = new ConfigurationBuilder()
+    var settings = new ConfigurationBuilder()
         .SetBasePath(AppContext.BaseDirectory)
         .AddJsonFile("appsettings.json", optional: true)
-        .AddJsonFile($"appsettings.{environment}.json", optional: true)
-        .AddUserSecrets<Program>(optional: true)
+        .AddJsonFile($"appsettings.{environment}.json", optional: true);
+    // Only for development, as in the API: a live database must never get this PC's development SuperAdmin.
+    if (environment == "Development") settings.AddUserSecrets<Program>(optional: true);
+    var config = settings
         .AddEnvironmentVariables()
         .AddCommandLine(args)
         .Build();

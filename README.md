@@ -1,106 +1,102 @@
 # Trillix
 
-**Trillix is a multi-tenant SaaS platform for small businesses.** A merchant signs up, manages their
-warehouse (products, stock, locations), follows their activity on a live dashboard, and gets an online
-shop that Trillix generates and hosts for them.
+**Trillix is a multi-tenant shop platform for small businesses.** Each business (a *tenant*) gets its own online
+shop and its own administration, on one shared platform: it manages its products, stock, orders and staff, and
+follows its sales on a dashboard.
 
 It is a learning and portfolio project. Its purpose is to practise **system and platform design** and to
 **manage a project from A to Z**: analysing requirements, designing the architecture, planning the work,
 implementing, testing and shipping it.
 
+**Contents:** [What it does](#what-it-does) · [Roadmap](#roadmap) · [Architecture](#architecture) ·
+[Getting started](#getting-started) · [Tests](#tests) · [Database changes](#database-changes) ·
+[Deployment](#deployment) · [API](#api-overview)
+
 ---
 
-## Vision
+## What it does
 
-Trillix started as a single online shop. It is now a platform that hosts many independent shops
-(**tenants**), each with its own catalog, stock, staff, customers and storefront.
-
-| Actor | Who | Main goals |
+| Who | Where | What they can do today |
 |---|---|---|
-| **Platform operator** | The Trillix team | Onboard merchants, manage plans and billing, monitor the platform |
-| **Merchant staff** | The business owner and their employees (owner, manager, warehouse) | Manage the catalog and stock, process orders, configure the storefront, follow sales and stock on the dashboard |
-| **Shopper** | The merchant's customers | Browse a merchant's storefront, manage a basket, order and pay, track orders |
+| **Platform operator** (SuperAdmin) | `merchant-admin`, `/login` | Create, edit, deactivate and delete stores; enter any store to work inside it |
+| **Store staff** (Admin) | `merchant-admin`, `/{store}` | Dashboard, products and photos, stock, orders, staff accounts |
+| **Shopper** (no account) | `storefront`, `/{store}` | Browse and search products, fill a basket, order as a guest, follow the order from a private link |
 
-### Product pillars
+- **Dashboard**: sales and orders of the last 30 days, orders to confirm or ship, low and missing stock, latest orders.
+- **Products**: price, stock, description, and 1 to 10 photos with a main one. A product can be taken off sale without deleting it.
+- **Basket**: kept in the browser, per store. It flags products whose stock no longer covers the quantity.
+- **Checkout**: guest checkout, paid on delivery. The stock goes down when the order is placed.
+- **Order tracking**: the customer gets a private link, on screen and by email, to follow, confirm or cancel the order and correct its address.
+- **Staff accounts**: a new member receives a link by email and chooses their own password.
 
-1. **Warehouse management**: products and variants, SKUs, stock movements (receipts, adjustments, sales, returns), warehouse locations, low-stock alerts.
-2. **Merchant dashboard**: sales, orders, best sellers and stock health at a glance.
-3. **Generated storefront**: a public shop for each merchant on `{store}.trillix.app` (custom domains later), built from the merchant's catalog and theme settings.
-4. **Commerce**: basket, checkout, order lifecycle and online payments paid out to each merchant.
+### Order lifecycle
 
-### MVP
+```
+New ──► Confirmed ──► Shipped ──► Delivered
+ │          │            │
+ └──────────┴────────────┴──► Cancelled      (the stock goes back)
+```
 
-> A merchant signs up → adds products and stock → their storefront goes live on its own subdomain →
-> a shopper places an order → the stock and the dashboard update.
+| Action | Store staff | Customer, from the tracking link |
+|---|---|---|
+| Confirm | While New | While New |
+| Change the delivery address | No | While New |
+| Mark shipped, then delivered | Yes | No |
+| Cancel | Until it is delivered; cancelling a shipped order records a return | Until it ships |
 
-Anything outside this path waits until the path works end to end.
-
-## Project management
-
-The business requirements (the *cahier des charges*) live in this repository's **[Issues](../../issues)**.
-Each issue describes a piece of business logic and acts as the specification for what gets built.
-Issues are labelled `area:backend` or `area:frontend`, and work is delivered in the phases below.
+Delivered and Cancelled are final.
 
 ---
 
 ## Roadmap
 
-| Phase | Scope | Status |
+| Area | Built | Still to come |
 |---|---|---|
-| **0. Decisions** | Architecture decision records: tenancy model, identity, storefront rendering, repository layout | In progress |
-| **1. Foundations** | Monorepo layout, onion architecture, Angular workspace, CI | In progress |
-| **2. Tenancy + identity** | Tenants, merchant sign-up, staff roles, tenant-scoped data and isolation tests | Planned |
-| **3. Catalog + inventory** | Per-tenant products, stock-movement ledger, locations, image storage, merchant dashboard UI | Planned |
-| **4. Storefront + ordering** | Subdomain routing, server-rendered storefront, shopper accounts, basket, checkout | Planned |
-| **5. Dashboard** | KPIs from read models: sales, orders, stock levels, low-stock alerts | Planned |
-| **6. Payments + billing** | Sandbox payments per merchant, Trillix subscription plans | Planned |
-| **7. Productionisation** | Docker, cloud deployment, monitoring per tenant, backups | Planned |
+| **Foundations** | One repository, onion architecture, Angular workspace, CI, unit and integration tests | |
+| **Tenancy and identity** | Stores, separated data, staff accounts, activation by email, impersonation | Merchants signing up by themselves, more staff roles |
+| **Catalog and stock** | Products, photos, stock quantity | Variants, history of stock movements, warehouse locations |
+| **Storefront and orders** | Server-rendered shop, basket, guest checkout, order tracking, emails | Shopper accounts with emailed codes and Google sign-in, a subdomain per store, themes |
+| **Dashboard** | Sales, orders and stock figures | Best sellers |
+| **Payments and billing** | Payment on delivery | Online payments, Trillix subscription plans |
+| **Production** | Deployment settings (see [Deployment](#deployment)) | First deployment, monitoring, backups |
 
-Already built (single-shop era): admin login with JWT and refresh-token rotation, product CRUD,
-inventory update, image upload, and a static admin UI.
+The business requirements live in this repository's **[Issues](../../issues)**, labelled `area:backend` or
+`area:frontend`. Each issue is the specification for a piece of work.
 
 ---
 
-## Repository layout
+## Architecture
 
-One GitHub repository holding two self-contained halves. Each half builds, tests and deploys on its own;
-they share only the HTTP API contract.
+One repository holding two halves that build and test on their own. They share only the HTTP API.
 
 ```
 Trillix/
 ├── backend/                     .NET solution (open backend/Trillix.slnx)
-│   ├── Trillix.slnx
 │   ├── src/
 │   │   ├── Trillix.Domain/          Entities, repository interfaces, IUnitOfWork
-│   │   ├── Trillix.Application/     Use-case services, ports, results
-│   │   ├── Trillix.Infrastructure/  EF Core, migrations, repositories, Argon2, JWT, file storage
-│   │   ├── Trillix.Api/             Minimal API endpoints, authentication, composition root
-│   │   └── Trillix.Migration/       Console app that applies the SQL scripts in Scripts/ (schema + seed data)
+│   │   ├── Trillix.Application/     Use cases, business rules, technical ports
+│   │   ├── Trillix.Infrastructure/  EF Core, repositories, Argon2, JWT, SMTP, photo storage
+│   │   ├── Trillix.Api/             Minimal API endpoints, authentication, wiring
+│   │   └── Trillix.Migration/       Console app that applies the SQL scripts in Scripts/
 │   └── tests/
 │       ├── Trillix.UnitTests/         Business rules, no database
 │       └── Trillix.IntegrationTests/  The real API on a throwaway SQL Server database
 ├── frontend/                    Angular workspace (open frontend/ in your editor)
 │   └── projects/
-│       ├── merchant-admin/          Merchant dashboard (browser app)
-│       ├── storefront/              Public shop (server-side rendering)
-│       └── api-client/              Shared typed API client
-├── .github/workflows/           backend.yml and frontend.yml, each triggered only by its own folder
-└── README.md
+│       ├── merchant-admin/          Platform console and store administration (browser app)
+│       ├── storefront/              Public shops (server-side rendering)
+│       └── api-client/              Placeholder for a shared API client, not used yet
+└── .github/workflows/           backend.yml and frontend.yml, each triggered only by its own folder
 ```
 
-To clone only one half, use a sparse checkout:
+### Tech stack
 
-```bash
-git clone --filter=blob:none --sparse https://github.com/a7medhamza/Trillix.git Trillix-backend
-git -C Trillix-backend sparse-checkout set backend     # or: frontend
-```
+- **Backend**: .NET 10, ASP.NET Core Minimal APIs, EF Core 10 with SQL Server, JWT bearer authentication, Argon2id, MailKit, xUnit v3.
+- **Frontend**: Angular 22 (standalone components, signals), Angular SSR on Express, SCSS, Vitest.
 
----
+### Onion architecture
 
-## Backend architecture
-
-The backend follows the **onion architecture**: dependencies point inward, and the core never knows
-which database, framework or file system is used.
+Dependencies point inward: the core never knows which database, framework or file system is used.
 
 ```
 Api ──► Application ──► Domain
@@ -110,54 +106,35 @@ Api ──► Application ──► Domain
 
 | Layer | Contains | References |
 |---|---|---|
-| **Domain** | Entities (`Product`, `ProductImage`, `Admin`, `AdminRefreshToken`), repository interfaces (`IProductRepository`, `IAdminRepository`, …), `IUnitOfWork` | nothing; no NuGet packages |
-| **Application** | Use-case services and their interfaces (`ProductService`, `AdminAuthService`, `RefreshTokenService`), business rules, technical ports (`IImageStorage`, `IPasswordService`, `IJwtAccessTokenService`, `IProductQueries`), `Result` | Domain |
-| **Infrastructure** | `AppDbContext` and migrations, repository implementations, `Argon2PasswordService`, `JwtAccessTokenService`, `LocalImageStorage` | Domain, Application |
-| **Api** | HTTP endpoints that translate requests to use cases and `Result`s to status codes, JWT bearer setup, dependency injection wiring | Application, Infrastructure (wiring only) |
+| **Domain** | Entities (`Tenant`, `Staff`, `Product`, `Order`, …), the order status flow, repository interfaces, `IUnitOfWork` | Nothing, no NuGet packages |
+| **Application** | Use-case services (`ProductService`, `OrderService`, `StaffService`, …), email texts, ports (`IImageStorage`, `IPasswordService`, `IEmailSender`, the read queries), `Result` | Domain |
+| **Infrastructure** | `AppDbContext`, repositories, read queries, `Argon2PasswordService`, `JwtAccessTokenService`, `SmtpEmailSender`, `LocalImageStorage` | Domain, Application |
+| **Api** | Endpoints, sign-in policies, rate limits, dependency injection | Application, Infrastructure (wiring only) |
 
-Rules:
-
-- **Persistence of domain objects** is declared in Domain (repository interfaces) and implemented in Infrastructure.
-- **Technical capabilities** that are not domain concepts (hashing, tokens, file storage, read queries) are declared in Application and implemented in Infrastructure.
-- **Application never references Infrastructure.** Only `Program.cs` connects the two, through dependency injection.
-- Endpoints contain no business logic; they call one Application service and map its `Result`.
+Endpoints contain no business logic: they call Application and turn its `Result` into a status code.
+Every error uses the ProblemDetails format.
 
 ### Key design decisions
 
-- **SQL scripts, versioned in Git**: every schema change and seed runs through `Trillix.Migration`, which records each applied script in `dbo.MigrationHistory`.
-- **Images on disk, metadata in SQL** behind `IImageStorage` (moves to blob storage for multi-tenancy).
-- **Upload validation**: size limit, extension allow-list, magic-byte check.
-- **Soft delete**: `IsDeleted` on `BaseEntity`. A global query filter hides deleted rows (`IgnoreQueryFilters()` to see them), and `AppDbContext.SaveChanges` turns every `Remove()` into an update that sets `IsDeleted`, so rows are never physically deleted.
-- **Optimistic concurrency** on `Product` (`RowVersion`).
-- **Money as `decimal(18,2)`**.
-- **Passwords hashed with Argon2id**; refresh tokens stored only as SHA-256 hashes and rotated on each use.
-- **Emails are sent during the request, after the data is saved** (`IEmailSender`): a failed email never fails or undoes the work, it comes back as `emailSent: false` and the apps show a warning. The limit is 10 seconds.
-- **Links sent by email** (staff activation, order tracking) carry a random token, stored only as a SHA-256 hash.
-
----
-
-## Tech stack
-
-**Backend**: .NET 10, ASP.NET Core Minimal APIs, EF Core (Code First) with SQL Server, JWT Bearer
-authentication, Argon2 (`Konscious.Security.Cryptography.Argon2`), MailKit (SMTP), xUnit v3.
-
-**Frontend**: Angular 22 (standalone components, signals), Angular SSR for the storefront, Vitest.
-
-**Planned**: Tailwind CSS + DaisyUI in Angular, FluentValidation, Serilog, Redis caching,
-Docker, Azure deployment.
+- **Store separation**: the store comes from the caller's token, never from the request. Another store's data answers 404.
+- **No overselling**: orders of the same store are placed and changed one at a time, under a per-store database lock.
+- **The price seen is the price paid**: if a price changed since the shopper saw it, the order is refused instead of charged differently.
+- **Two people editing one product**: the second save is refused (`RowVersion`), not silently lost.
+- **Soft delete**: deleted rows are hidden, never physically removed.
+- **Passwords** are hashed with Argon2id. Refresh tokens, activation links and tracking links are stored only as SHA-256 hashes, and refresh tokens change on each use.
+- **Emails never break a request**: they are sent after the data is saved, within 10 seconds. A failure comes back as `emailSent: false` and the apps show a warning.
+- **Tracking pages show no name, address or phone number**, because links get forwarded.
+- **Photo uploads** are checked by size, extension and real file content. Files are on disk, behind `IImageStorage`.
+- **SQL scripts, versioned in Git**, make every schema change (see [Database changes](#database-changes)).
 
 ---
 
 ## Getting started
 
-### Prerequisites
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), SQL Server (LocalDB, Express or Developer),
+and Node.js 24 with npm.
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (or newer)
-- SQL Server (LocalDB, Express or Developer)
-- EF Core CLI: `dotnet tool install --global dotnet-ef`
-- Node.js 24 and npm
-
-### Backend
+### 1. Backend
 
 ```bash
 cd backend
@@ -169,25 +146,36 @@ dotnet user-secrets set "SeedSuperAdmin:Email" "<email>"                     --p
 dotnet user-secrets set "SeedSuperAdmin:Password" "<at-least-12-characters>" --project src/Trillix.Api
 dotnet user-secrets set "SeedSuperAdmin:FullName" "<name>"                   --project src/Trillix.Api
 
-dotnet run --project src/Trillix.Migration     # creates the database if needed, applies new scripts, seeds the SuperAdmin
-dotnet run --project src/Trillix.Api
+dotnet run --project src/Trillix.Migration     # creates the database, its tables and the first SuperAdmin
+dotnet run --project src/Trillix.Api           # http://localhost:5215
 ```
 
-The API listens on `http://localhost:5215`. The admin UI is the Angular `merchant-admin` app (see Frontend).
+Run `Trillix.Migration` again after each pull that brings new scripts.
 
-**First admin account**: on its first successful run, `Trillix.Migration` calls `SuperAdminSeeder`
-(in Infrastructure), which creates the SuperAdmin from `SeedSuperAdmin:Email`, `SeedSuperAdmin:Password`
-(min 12 characters) and `SeedSuperAdmin:FullName` when no staff exists yet. It is then recorded as
-`SeedSuperAdmin` in `dbo.MigrationHistory` and never runs again on that database. If the settings are
-missing, the run fails with exit code 1 and the seed is retried on the next run.
-
-### Emails
-
-Staff activation links and order confirmations go out by SMTP. Without these settings the app still works: it logs a
-warning, and the apps say that the email could not be sent. To see the emails on your PC without sending any, run a
-local test inbox such as [smtp4dev](https://github.com/rnwood/smtp4dev) on port 2525:
+### 2. Frontend
 
 ```bash
+cd frontend
+npm install
+npm run start:admin        # http://localhost:4200
+npm run start:storefront   # http://localhost:4300/{store}
+```
+
+`/api` and `/media` are forwarded to the API on port 5215 during development.
+
+### 3. Your first store
+
+1. Sign in at `http://localhost:4200/login` with the SuperAdmin account.
+2. Create a store, then click **Enter**.
+3. Add a product. The shop is at `http://localhost:4300/{store}`.
+
+### 4. Emails (optional)
+
+Without these settings the app still works: it logs a warning and says the email could not be sent. To see the emails
+without sending any, run a local test inbox such as [smtp4dev](https://github.com/rnwood/smtp4dev) on port 2525:
+
+```bash
+cd backend
 dotnet user-secrets set "Email:Host" "localhost"                       --project src/Trillix.Api
 dotnet user-secrets set "Email:Port" "2525"                            --project src/Trillix.Api
 dotnet user-secrets set "Email:From" "no-reply@trillix.test"           --project src/Trillix.Api
@@ -195,165 +183,209 @@ dotnet user-secrets set "Email:StorefrontUrl" "http://localhost:4300"  --project
 dotnet user-secrets set "Email:AdminUrl" "http://localhost:4200"       --project src/Trillix.Api
 ```
 
-For a real provider, also set `Email:UserName` and `Email:Password`, in user secrets or environment variables only,
-never in an `appsettings` file. The connection is then always encrypted, or the email is not sent.
+`Host`, `From`, `StorefrontUrl` and `AdminUrl` are all required. For a real provider, also set `Email:UserName` and
+`Email:Password`; the connection is then always encrypted, or the email is not sent. Restart the API after a change.
 
-### Database changes (`Trillix.Migration`)
+**Keep secrets in user secrets or environment variables, never in an `appsettings` file**: those files are in Git.
 
-Every schema change and every data seed is a new `.sql` file in `backend/src/Trillix.Migration/Scripts/`,
-named `yyyyMMddHHmmss_Description.sql` (the current date and time, then what it does):
+---
 
-```powershell
-New-Item "src/Trillix.Migration/Scripts/$(Get-Date -Format yyyyMMddHHmmss)_AddOrdersTable.sql"
-```
+## Tests
 
-- Scripts run in name order. Each one runs **once per database**: the runner records it in
-  `dbo.MigrationHistory` (script name, date, SQL login) in the same transaction as the script itself,
-  so a failing script is rolled back completely and stops the run with exit code 1.
-- Each run prints what it reads from the history table, which scripts it will execute, the result of
-  each one (with the failing line of the script) and a summary. The same output is saved as a snapshot in
-  `Logs/yyyyMMddHHmmss_Succeeded.log` or `_Failed.log`: in `src/Trillix.Migration/Logs/` when run from
-  source, next to the exe when deployed.
-- **Never edit or rename a script that has been applied anywhere.** Fix it with a new script.
-- Separate batches with `GO` on its own line, as in SSMS.
-- Seed data goes in scripts too; guard it with `IF NOT EXISTS` so it is safe on databases that already hold the data.
-  The first SuperAdmin is the exception: its password must be hashed with Argon2, so the runner seeds it
-  in code once (see *First admin account*).
-- Keep the EF Core model (`AppDbContext`) in step with the scripts. To get the SQL for a model change,
-  you can add an EF migration and run `dotnet ef migrations script <Previous> <New>`, then save the output as a script.
-
-On each server, deploy by publishing the runner and running it with that server's connection string.
-The scripts are built into the exe, so nothing else needs to be copied:
-
-```powershell
-dotnet publish src/Trillix.Migration -c Release -o publish/migration
-```
-```powershell
-publish/migration/Trillix.Migration.exe --ConnectionStrings:Default "<server connection string>"
-```
-
-The runner reads the same settings as `Trillix.Api`: the API's `appsettings.json` and
-`appsettings.{Environment}.json` are copied next to the exe at build time, then the API's user secrets,
-environment variables (for example `ConnectionStrings__Default`) and command-line arguments override them.
-
-Apply schema changes through scripts only, not manual edits in SSMS.
-
-### Tests
-
-Run them from `backend/`, where `global.json` selects the test runner:
+From `backend/`, where `global.json` selects the test runner:
 
 ```bash
 dotnet test --project tests/Trillix.UnitTests          # business rules: seconds, no database
 dotnet test --project tests/Trillix.IntegrationTests   # the real API on a real database
-dotnet test --solution Trillix.slnx                    # both, as GitHub does when a pull request changes backend/
+dotnet test --solution Trillix.slnx                    # both
 ```
 
-The integration tests create a `TrillixTests_…` database with the migration scripts and drop it at the end. They
-never read your user secrets' database or photo folder. They use SQL Server Express (`.\SQLEXPRESS`) with Windows
-sign-in; for another server, set `TRILLIX_TEST_SQL` to a connection string without a database. Stop a locally
-running API first: it locks the files being built. A run that is killed can leave its database behind; it is safe to drop.
-
-### Frontend
+From `frontend/`:
 
 ```bash
-cd frontend
-npm install
-npm run start:admin        # http://localhost:4200
-npm run start:storefront   # http://localhost:4300
+npm run test:all
 ```
 
-`/api` and `/media` are proxied to the backend on port 5215 during development.
+GitHub runs the build and the tests of a half when a pull request changes it.
 
-### Deployment settings
+The integration tests create a `TrillixTests_…` database and drop it at the end; they never use your own database,
+photo folder or email settings. They expect SQL Server Express (`.\SQLEXPRESS`) with Windows sign-in; for another server,
+set `TRILLIX_TEST_SQL` to a connection string without a database. Stop a locally running API first, because it locks
+the files being built. A run that is killed can leave its database behind; it is safe to drop.
 
-Both apps call the API on their own origin (`/api`, `/media`), so in production something must forward those
-paths to `Trillix.Api`: a rewrite on the host (Vercel, Azure Static Web Apps), or the storefront server itself.
+---
+
+## Database changes
+
+Every schema change is a new `.sql` file in `backend/src/Trillix.Migration/Scripts/`, named
+`yyyyMMddHHmmss_Description.sql`. From `backend/`:
+
+```powershell
+New-Item "src/Trillix.Migration/Scripts/$(Get-Date -Format yyyyMMddHHmmss)_AddSomething.sql"
+```
+
+- Scripts run in name order, **once per database**. Each one is recorded in `dbo.MigrationHistory` in its own
+  transaction: a failing script is rolled back completely and stops the run with exit code 1.
+- **Never edit or rename a script that has been applied anywhere.** Fix it with a new one.
+- Separate batches with `GO` on its own line, as in SSMS. Guard seed data with `IF NOT EXISTS`.
+- Keep the EF Core model (`AppDbContext`) in step with the scripts. Do not use `dotnet ef` migrations: their snapshot
+  stops at the first version, before orders existed.
+- Each run saves its output in `src/Trillix.Migration/Logs/`, or next to the exe on a server.
+- The first SuperAdmin is created in code, because its password must be hashed. If the `SeedSuperAdmin` settings are
+  missing, the run ends with exit code 1 and tries again next time.
+
+---
+
+## Deployment
+
+There are four parts: a SQL Server database, the API (.NET 10), the storefront (a Node.js 24 server) and the admin app
+(static files). Both apps call the API on their own address (`/api`, `/media`), so something must forward those paths to it.
+
+Run **one instance** of the API: photos are on its disk and the rate limits are in its memory.
+
+### 1. Build
+
+```bash
+cd backend
+dotnet publish src/Trillix.Migration -c Release -o publish/migration
+dotnet publish src/Trillix.Api -c Release -o publish/api
+
+cd ../frontend
+npm ci
+npm run build:all     # dist/merchant-admin/browser and dist/storefront
+```
+
+`appsettings.Development.json` is left out of both `publish` folders, and user secrets are only read in development, so a
+release never contains a developer's own settings.
+
+### 2. Settings
 
 | Where | Setting | Why |
 |---|---|---|
-| API | `Jwt__SigningKey` (32+ random characters) | Signs every login. The API refuses to start without it. |
-| API | `ConnectionStrings__Default`, `Storage__ImagesPath` | Database, and a folder that survives restarts for product photos. |
-| API | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | Behind a proxy, takes the caller's address from `X-Forwarded-For`, so order and login limits are per shopper, not shared. Only set it when the API can be reached through the proxy alone: a caller who reaches it directly could fake the header. |
-| API | `RateLimits__OrdersPerMinute`, `RateLimits__LoginsPerMinute` | Optional, per address; both default to 10. |
-| API | `Email__Host`, `Email__Port` (587 by default), `Email__UserName`, `Email__Password`, `Email__From`, `Email__FromName` | Your email provider's SMTP settings. |
-| API | `Email__StorefrontUrl`, `Email__AdminUrl` (for example `https://shop.example.com`) | Where the links in the emails lead. |
-| Storefront server | `NG_ALLOWED_HOSTS` (for example `shop.example.com`) | Angular SSR only serves host names it knows; others get 400. `localhost` is allowed in `angular.json`. |
-| Storefront server | `API_URL` (for example `https://api.example.com`) | Renders pages by calling the API directly, and forwards the browser's `/api` and `/media` calls to it. Leave unset if the host already rewrites them. |
-| Admin app | rewrite `/api/*` and `/media/*` to the API | It is static files, with no server of its own. |
+| Migration, API | `ConnectionStrings__Default` | The database |
+| Migration, first run | `SeedSuperAdmin__Email`, `SeedSuperAdmin__Password` (12+ characters), `SeedSuperAdmin__FullName` | Creates the first account. Remove them afterwards |
+| API | `Jwt__SigningKey` (32+ random characters) | Signs every login. The API refuses to start without it |
+| API | `Storage__ImagesPath` | A folder for product photos that survives restarts and new deployments |
+| API | `Email__Host`, `Email__Port` (587 by default), `Email__UserName`, `Email__Password`, `Email__From`, `Email__FromName` | Your email provider |
+| API | `Email__StorefrontUrl`, `Email__AdminUrl` (for example `https://shop.example.com`) | Where the links in the emails lead. No email is sent without them |
+| API | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | Behind a proxy, limits orders and logins per visitor instead of for everyone together. If the API can also be reached directly, a caller can fake the header and avoid these limits |
+| API | `RateLimits__OrdersPerMinute`, `RateLimits__LoginsPerMinute` | Optional, per address; both default to 10 |
+| Storefront | `NG_ALLOWED_HOSTS` (for example `shop.example.com`) | Other host names get a 400 answer |
+| Storefront | `API_URL` (for example `https://api.example.com`) | Forwards `/api` and `/media` to the API |
+| Storefront | `PORT` | 4000 by default |
+| Admin host | Forward `/api/*` and `/media/*` to the API | It has no server of its own |
+| Admin host | Serve `index.html` for every other unknown path | Pages such as `/{store}/orders` exist only in the browser |
 
-```bash
-npm run build:all
-NG_ALLOWED_HOSTS=shop.example.com API_URL=https://api.example.com PORT=4000 node dist/storefront/server/server.mjs
+### 3. Start, in this order
+
+1. **Database**: run `Trillix.Migration` with the settings above. Do this on every release, before the new API starts.
+2. **API**: run `Trillix.Api` from its own folder.
+3. **Storefront**, from `frontend/`:
+
+   ```bash
+   NG_ALLOWED_HOSTS=shop.example.com API_URL=https://api.example.com PORT=4000 node dist/storefront/server/server.mjs
+   ```
+
+4. **Admin app**: upload `dist/merchant-admin/browser` to a static host.
+
+Then sign in, edit and delete a product, invite a staff member and place a test order, to check that both emails arrive.
+
+### Example: MonsterASP.NET and Render
+
+The API and its database on [MonsterASP.NET](https://www.monsterasp.net/), both apps on [Render](https://render.com/).
+
+**1. Database.** Create it in the MonsterASP.NET panel, turn on *Remote access* for its user, then run the migration from
+your PC, from `backend/`, with the *public* server name:
+
+```powershell
+$env:ConnectionStrings__Default = "<public connection string>"
+$env:SeedSuperAdmin__Email = "<email>"
+$env:SeedSuperAdmin__Password = "<a new password, 12+ characters>"
+$env:SeedSuperAdmin__FullName = "<name>"
+publish/migration/Trillix.Migration.exe
 ```
+
+Close that terminal afterwards, so that nothing else uses the live database by mistake.
+
+**2. API.** Upload the content of `publish/api` to `wwwroot`. Its `web.config` already allows large photo uploads and the
+`PUT` and `DELETE` requests that IIS can block. Add the API settings above under *Scripting > Environment variables*, with:
+
+- `ASPNETCORE_ENVIRONMENT` = `Production`
+- `Storage__ImagesPath` = `../private/products`, a folder that deployments never overwrite
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED` = `true`
+
+Turn on HTTPS before using a real password.
+
+**3. Render.** Both services use the root directory `frontend`. The Node.js version comes from `package.json`.
+
+| | Storefront (Web Service) | Admin (Static Site) |
+|---|---|---|
+| Build command | `npm ci && npx ng build storefront` | `npm ci && npx ng build merchant-admin` |
+| Start command / publish directory | `node dist/storefront/server/server.mjs` | `dist/merchant-admin/browser` |
+| Settings | `API_URL`, `NG_ALLOWED_HOSTS` (the `onrender.com` name, without `https://`) | Three *rewrite* rules, in this order: `/api/*` → `https://<api>/api/*`, `/media/*` → `https://<api>/media/*`, `/*` → `/index.html` |
+
+**4. Links in emails.** Set `Email__StorefrontUrl` and `Email__AdminUrl` to the two Render addresses and restart the API.
 
 ---
 
 ## API overview
 
-Auth routes are public; every other route needs a JWT and the policy noted with it.
-
-### Auth
+### Sign-in (public)
 
 | Method | Route | Description |
 |---|---|---|
-| `POST` | `/api/admin/auth/login` | Email + password (+ optional `tenantSlug`) → `accessToken`, `refreshToken`, `expiresIn` |
-| `POST` | `/api/admin/auth/activate` | `token` from the invitation email + `password` (min 12 characters) → the account can sign in. One use, 48 hours |
-| `POST` | `/api/admin/auth/refresh` | Rotate refresh token (keeps the session's tenant) |
-| `POST` | `/api/admin/auth/logout` | Revoke refresh token |
+| `POST` | `/api/admin/auth/login` | Email and password, plus `tenantSlug` for a store → `accessToken`, `refreshToken`, `expiresIn` |
+| `POST` | `/api/admin/auth/activate` | `token` from the invitation email and a `password` (12+ characters). Works once, for 48 hours |
+| `POST` | `/api/admin/auth/refresh` | Replaces the refresh token and gives a new access token |
+| `POST` | `/api/admin/auth/logout` | Revokes the refresh token |
 
-### Tenants and impersonation
+A login without `tenantSlug` is for SuperAdmins. A login with it accepts that store's active staff, while the store is
+active, and SuperAdmins.
 
-| Method | Route | Description |
-|---|---|---|
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/platform/tenants[/{id}]` | Manage tenants (**SuperAdmin** policy: a platform token, not one inside a tenant) |
-| `POST` | `/api/platform/tenants/{id}/enter` | Impersonation: tokens for the SuperAdmin to work inside the tenant |
-| `GET` | `/api/tenant` | The tenant the caller's token works in (**Tenant** policy) |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/tenant/staff[/{id}]` | That tenant's staff (**Tenant** policy). Create takes a name and email, emails a link to choose a password, and answers `{ staff, emailSent }`. On update, an empty password keeps the current one. Nobody can deactivate or delete themselves |
-| `POST` | `/api/tenant/staff/{id}/invite` | Sends a new activation link to a member who has not chosen a password; older links stop working |
-
-- **Platform console** (`/login`, `/tenants` in merchant-admin): SuperAdmins only. Login without `tenantSlug`.
-- **Tenant administration** (`/{slug}`, login at `/{slug}/login`): login with `tenantSlug` accepts that tenant's active staff (while the tenant is active) and SuperAdmins. The token carries `tenant_id` and `tenant_slug` claims.
-- **Impersonation**: the *Enter* button in the tenant table. The token keeps the SuperAdmin's own `sub`, so everything he does is recorded under his name. The admin app keeps the platform token aside for *Back to platform*; a tenant token can never call the platform routes.
-- Slugs `login`, `tenants`, `api`, `media`, `admin` and `platform` are reserved because the admin app serves tenants at `/{slug}`.
-
-### Products (**Tenant** policy)
-
-The catalog of the tenant in the caller's token. SKU and slug are unique per tenant; another tenant's product answers 404.
+### Shop (public)
 
 | Method | Route | Description |
 |---|---|---|
-| `GET` | `/api/tenant/products` | List products (with `images[]`), excludes soft-deleted |
-| `GET` | `/api/tenant/products/{id}` | Single product with images, description, `lastChangedAt` and `lastChangedBy` |
-| `POST` | `/api/tenant/products` | Create (`multipart/form-data`): `name`, `sku`, `price`, `stockQuantity`, `description`, `isActive`, and 1 to 10 `images`. The first photo is the main one. The slug is made from the name |
-| `PUT` | `/api/tenant/products/{id}` | Update the same fields (JSON, with the `rowVersion` read from GET). The slug is kept, so storefront links stay stable |
-| `DELETE` | `/api/tenant/products/{id}` | Soft delete (its SKU stays taken) |
-| `POST` | `/api/tenant/products/{id}/images` | Add photos (`multipart/form-data`, field `images`, one or more, max 5 MB each, JPG/PNG/WEBP, 10 per product). Answers with the photos |
-| `DELETE` | `/api/tenant/products/{id}/images/{imageId}` | Delete a photo; 409 for the last one. If it was the main photo, the next one becomes main |
-| `PUT` | `/api/tenant/products/{id}/images/{imageId}/primary` | Make this the main photo, shown first to shoppers |
+| `GET` | `/api/stores/{slug}` | The store's name |
+| `GET` | `/api/stores/{slug}/products` | Products on sale. `search`, `page`, `pageSize` (24 by default, 100 at most) |
+| `GET` | `/api/stores/{slug}/products/{productSlug}` | One product with its photos |
+| `POST` | `/api/stores/{slug}/orders` | Places an order → `number`, `total`, `trackingToken`, `emailSent` |
+| `GET` | `/api/stores/{slug}/orders/{token}` | Status, products, total and `canCancel` |
+| `PUT` | `/api/stores/{slug}/orders/{token}/address` | Replaces the delivery address (`shippingAddress`) while the order is New |
+| `POST` | `/api/stores/{slug}/orders/{token}/confirm` | Confirms a New order |
+| `POST` | `/api/stores/{slug}/orders/{token}/cancel` | Cancels until the order ships, and puts the stock back |
 
-Static product images: `/media/products/{fileName}`.
+The tracking token is the only key to an order. A change that the order's status no longer allows answers 409.
+Photos are served at `/media/products/{fileName}`.
 
-### Order tracking (public)
-
-`POST /api/stores/{slug}/orders` answers `number`, `total`, `trackingToken` and `emailSent`. The token is the only key to these routes:
+### Platform (SuperAdmin, outside any store)
 
 | Method | Route | Description |
 |---|---|---|
-| `GET` | `/api/stores/{slug}/orders/{token}` | Status, products, total and `canCancel`. No name, address or phone number |
-| `PUT` | `/api/stores/{slug}/orders/{token}/address` | The customer replaces the delivery address (`shippingAddress`) while the order is New. 409 after that |
-| `POST` | `/api/stores/{slug}/orders/{token}/confirm` | The customer confirms a New order, as staff can. 409 once it is shipped, delivered or cancelled |
-| `POST` | `/api/stores/{slug}/orders/{token}/cancel` | The customer cancels, and the stock goes back. 409 once the order has shipped |
+| `GET` `POST` | `/api/platform/tenants` | List and create stores |
+| `PUT` `DELETE` | `/api/platform/tenants/{id}` | Change or delete a store |
+| `POST` | `/api/platform/tenants/{id}/enter` | Tokens to work inside that store. Changes are still recorded under the SuperAdmin's own name |
 
----
+The slugs `login`, `tenants`, `api`, `media`, `admin` and `platform` are reserved.
 
-## Learning goals
+### Store administration (a token for that store)
 
-- Turn business requirements into a system design, and grow a single shop into a multi-tenant SaaS
-- Apply the onion architecture with enforced dependency rules
-- Handle real commerce and warehouse concerns: tenancy, inventory ledgers, file uploads, auth, order workflows, payments
-- Build a server-rendered storefront and a dashboard in Angular
-- Apply testing, CI/CD and deployment practices
-- Document and manage a project through issues and phased delivery
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/api/tenant` | The current store |
+| `GET` | `/api/tenant/dashboard` | The dashboard's figures |
+| `GET` | `/api/tenant/orders`, `/api/tenant/orders/{id}` | Orders; one order with its customer, products and `nextStatuses` |
+| `PUT` | `/api/tenant/orders/{id}/status` | Moves the order (`status`) along its [lifecycle](#order-lifecycle) |
+| `GET` | `/api/tenant/products`, `/api/tenant/products/{id}` | Products; one product with its photos and `rowVersion` |
+| `POST` | `/api/tenant/products` | Creates one (`multipart/form-data`): `name`, `sku`, `price`, `stockQuantity`, `description`, `isActive` (true by default) and 1 to 10 `images`, the first being the main one |
+| `PUT` | `/api/tenant/products/{id}` | Changes the same fields except photos (JSON, with the `rowVersion` that was read). The shop link stays the same |
+| `DELETE` | `/api/tenant/products/{id}` | Deletes it. Its SKU stays taken |
+| `POST` | `/api/tenant/products/{id}/images` | Adds photos (`images`): JPG, PNG or WEBP, 5 MB each, 10 per product |
+| `DELETE` | `/api/tenant/products/{id}/images/{imageId}` | Deletes a photo; 409 for the last one |
+| `PUT` | `/api/tenant/products/{id}/images/{imageId}/primary` | Makes it the main photo |
+| `GET` `POST` | `/api/tenant/staff` | List and invite staff. Inviting takes a name and an email → `{ staff, emailSent }` |
+| `POST` | `/api/tenant/staff/{id}/invite` | Sends a new activation link; older ones stop working |
+| `PUT` `DELETE` | `/api/tenant/staff/{id}` | Change or delete a member. An empty password keeps the current one. Nobody can deactivate or delete themselves |
 
 ---
 

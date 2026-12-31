@@ -16,6 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- A developer's own settings, sometimes with passwords: never part of a release. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Trillix.Application\Trillix.Application.csproj" />
     <ProjectReference Include="..\Trillix.Infrastructure\Trillix.Infrastructure.csproj" />
   </ItemGroup>
