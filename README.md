@@ -335,7 +335,7 @@ Merging to `master` only runs the tests. To put it online, open *Actions > deplo
 
 1. It refuses if the latest tests on `master` did not pass.
 2. **Backend**: it applies the new SQL scripts, uploads the API with Web Deploy, and checks that it answers. A failed
-   script stops it before the upload.
+   script stops it before the upload. The API is offline during the upload: IIS can't replace the files of a running one.
 3. **Frontend**: it starts both Render deployments. Render then builds the apps; follow them on its dashboard.
 
 It needs, under *Settings > Secrets and variables > Actions* on GitHub:
