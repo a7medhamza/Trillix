@@ -15,6 +15,20 @@ public class ProductRulesTests(ApiFixture api)
     }
 
     [Theory]
+    [InlineData(null, true)]   // left out
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public async Task A_new_product_is_active_unless_told_otherwise(string? sent, bool active)
+    {
+        var shop = await api.NewShopAsync();
+        var form = ApiFixture.ProductForm("Lamp", "L-1", stock: 5);   // the test form has no isActive
+        if (sent is not null) form.Add(new StringContent(sent), "isActive");
+
+        var created = await (await shop.Client.PostAsync("/api/tenant/products", form)).JsonAsync();
+        Assert.Equal(active, (await shop.ProductAsync(created.GetProperty("id").GetGuid())).GetProperty("isActive").GetBoolean());
+    }
+
+    [Theory]
     [InlineData(null, "10", "name")]        // the answer says what is wrong
     [InlineData("201", "10", "name")]       // longer than the column
     [InlineData("Lamp", null, "")]          // never saved as a free product

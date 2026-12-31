@@ -7,5 +7,6 @@ export const serverRoutes: ServerRoute[] = [
   { path: ':slug/p/:productSlug', renderMode: RenderMode.Server },
   { path: ':slug/basket', renderMode: RenderMode.Server },
   { path: ':slug/checkout', renderMode: RenderMode.Server },
+  { path: ':slug/orders/:token', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Server, status: 404 },
 ];

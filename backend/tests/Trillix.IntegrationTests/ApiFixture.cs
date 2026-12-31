@@ -8,9 +8,11 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Trillix.Application.Email;
 using Trillix.Infrastructure.Persistence;
 using Trillix.IntegrationTests;
 
@@ -42,11 +44,11 @@ public sealed record Shop(Guid Id, string Slug, HttpClient Client)
         });
 
     /// <summary>A shopper, not signed in, orders the product (all test products cost 10).</summary>
-    public static Task<HttpResponseMessage> OrderAsync(HttpClient shopper, string slug, Guid productId, int quantity = 1) =>
+    public static Task<HttpResponseMessage> OrderAsync(HttpClient shopper, string slug, Guid productId, int quantity = 1, string email = "dana@example.test") =>
         shopper.PostAsJsonAsync($"/api/stores/{slug}/orders", new
         {
             customerName = "Dana",
-            customerEmail = "dana@example.test",
+            customerEmail = email,
             shippingAddress = "12 Main St",
             lines = new[] { new { productId, quantity, unitPrice = 10m } }
         });
@@ -69,6 +71,7 @@ public sealed class ApiFixture : IAsyncLifetime
         new(Environment.GetEnvironmentVariable("TRILLIX_TEST_SQL") is { Length: > 0 } custom ? custom : DefaultServer);
 
     public string ConnectionString => new SqlConnectionStringBuilder(_server.ConnectionString) { InitialCatalog = _database }.ConnectionString;
+    public TestEmails Emails { get; } = new();
     public WebApplicationFactory<Program> App { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
@@ -79,6 +82,9 @@ public sealed class ApiFixture : IAsyncLifetime
             await MigrateAsync();
             App = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
                 .UseEnvironment("Testing")   // not Development: its settings file and user secrets are never read
+                .ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails))   // never a real email
+                .UseSetting("Email:AdminUrl", "https://admin.test")
+                .UseSetting("Email:StorefrontUrl", "https://shop.test")
                 .UseSetting("ConnectionStrings:Default", ConnectionString)
                 .UseSetting("Jwt:SigningKey", RandomNumberGenerator.GetHexString(64))
                 .UseSetting("Storage:ImagesPath", _photos)
@@ -149,7 +155,6 @@ public sealed class ApiFixture : IAsyncLifetime
         form.Add(new StringContent(sku), "sku");
         form.Add(new StringContent(stock.ToString(CultureInfo.InvariantCulture)), "stockQuantity");
         form.Add(new StringContent(price.ToString(CultureInfo.InvariantCulture)), "price");
-        form.Add(new StringContent("true"), "isActive");
         return form;
     }
 

@@ -7,7 +7,7 @@ public sealed record OrderListItem(
 public sealed record OrderLineItem(Guid ProductId, string ProductName, string Sku, decimal UnitPrice, int Quantity, decimal LineTotal);
 
 /// <param name="NextStatuses">Where the order can move from here; empty once delivered or cancelled.</param>
-/// <param name="LastChangedBy">Staff member who last changed the status; null while nobody has.</param>
+/// <param name="LastChangedBy">Staff member who last changed the order, or "the customer" who did it from their tracking link; null while nobody has.</param>
 public sealed record OrderDetails(
     Guid Id, int Number, string Status, string[] NextStatuses,
     string CustomerName, string CustomerEmail, string? CustomerPhone, string ShippingAddress, string? Note,

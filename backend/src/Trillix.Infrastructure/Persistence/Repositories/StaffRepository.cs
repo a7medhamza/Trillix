@@ -11,6 +11,9 @@ public class StaffRepository(AppDbContext db) : IStaffRepository
     public Task<Staff?> GetByEmailAsync(string email, CancellationToken ct) =>
         db.Staff.FirstOrDefaultAsync(s => s.Email == email, ct);
 
+    public Task<Staff?> GetByActivationHashAsync(string tokenHash, CancellationToken ct) =>
+        db.Staff.FirstOrDefaultAsync(s => s.ActivationTokenHash == tokenHash, ct);
+
     public Task<bool> AnyAsync(CancellationToken ct) => db.Staff.AnyAsync(ct);
 
     public Task<List<Staff>> ListByTenantAsync(Guid tenantId, CancellationToken ct) =>

@@ -36,5 +36,11 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
     public Task<Order?> GetAsync(Guid tenantId, Guid id, CancellationToken ct) =>
         db.Orders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id && o.TenantId == tenantId, ct);
 
+    public Task<bool> TrackingHashExistsAsync(Guid tenantId, string hash, CancellationToken ct) =>
+        db.Orders.AnyAsync(o => o.TrackingTokenHash == hash && o.TenantId == tenantId, ct);
+
+    public Task<Order?> GetByTrackingHashAsync(Guid tenantId, string hash, CancellationToken ct) =>
+        db.Orders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.TrackingTokenHash == hash && o.TenantId == tenantId, ct);
+
     public void Add(Order order) => db.Orders.Add(order);
 }

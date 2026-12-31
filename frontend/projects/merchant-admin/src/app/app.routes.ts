@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { Activate } from './activate/activate';
 import { superAdminGuard, tenantGuard } from './auth';
 import { Login } from './login/login';
 import { Orders } from './orders/orders';
@@ -15,6 +16,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'tenants' },
   // Each tenant's administration at /{slug}, inside the sidebar layout.
   { path: ':slug/login', component: Login },
+  { path: ':slug/activate/:token', component: Activate },
   {
     path: ':slug',
     component: TenantLayout,

@@ -65,6 +65,15 @@ public class AdminAuthServiceTests
         Assert.Null(await _auth.LoginAsync("sam@shop.test", Password, "shop", Ct));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("any-password")]
+    public async Task An_invited_member_cannot_sign_in(string password)
+    {
+        _sam.PasswordHash = "";   // no password chosen yet
+        Assert.Null(await _auth.LoginAsync("sam@shop.test", password, "shop", Ct));
+    }
+
     [Fact]
     public async Task Staff_cannot_sign_in_to_an_inactive_store()
     {

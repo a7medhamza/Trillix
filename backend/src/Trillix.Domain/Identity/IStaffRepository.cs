@@ -4,6 +4,7 @@ public interface IStaffRepository
 {
     Task<Staff?> GetAsync(Guid id, CancellationToken ct);
     Task<Staff?> GetByEmailAsync(string email, CancellationToken ct);
+    Task<Staff?> GetByActivationHashAsync(string tokenHash, CancellationToken ct);
     Task<bool> AnyAsync(CancellationToken ct);
 
     /// <summary>The tenant's staff, ordered by name, without soft-deleted ones.</summary>

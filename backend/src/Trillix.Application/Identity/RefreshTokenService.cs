@@ -1,6 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.Options;
+using Trillix.Application.Common;
 using Trillix.Domain.Common;
 using Trillix.Domain.Identity;
 
@@ -16,7 +15,7 @@ public class RefreshTokenService(
 
     public async Task<string> IssueAsync(Staff staff, Guid? tenantId, CancellationToken ct = default)
     {
-        var token = GenerateToken();
+        var token = SecretToken.Create();
         tokens.Add(NewRow(staff.Id, tenantId, token));
         await unitOfWork.SaveChangesAsync(ct);
         return token;
@@ -24,12 +23,12 @@ public class RefreshTokenService(
 
     public async Task<(Staff Staff, Guid? TenantId, string NewRefreshToken)?> RotateAsync(string refreshToken, CancellationToken ct = default)
     {
-        var row = await tokens.GetUnrevokedByHashAsync(Hash(refreshToken), ct);
+        var row = await tokens.GetUnrevokedByHashAsync(SecretToken.Hash(refreshToken), ct);
         if (row is null || row.ExpiresAt <= DateTime.UtcNow || !row.Staff.IsActive)
             return null;
 
         row.RevokedAt = DateTime.UtcNow;
-        var newToken = GenerateToken();
+        var newToken = SecretToken.Create();
         tokens.Add(NewRow(row.StaffId, row.TenantId, newToken));
         await unitOfWork.SaveChangesAsync(ct);
         return (row.Staff, row.TenantId, newToken);
@@ -37,7 +36,7 @@ public class RefreshTokenService(
 
     public async Task RevokeAsync(string refreshToken, CancellationToken ct = default)
     {
-        var row = await tokens.GetUnrevokedByHashAsync(Hash(refreshToken), ct);
+        var row = await tokens.GetUnrevokedByHashAsync(SecretToken.Hash(refreshToken), ct);
         if (row is null) return;
 
         row.RevokedAt = DateTime.UtcNow;
@@ -48,13 +47,8 @@ public class RefreshTokenService(
     {
         StaffId = staffId,
         TenantId = tenantId,
-        TokenHash = Hash(token),
+        TokenHash = SecretToken.Hash(token),
         ExpiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshTokenDays),
         CreatedAt = DateTime.UtcNow
     };
-
-    private static string GenerateToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-
-    private static string Hash(string token) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

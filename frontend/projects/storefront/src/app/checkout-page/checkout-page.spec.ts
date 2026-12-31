@@ -71,11 +71,22 @@ describe('Checkout', () => {
       customerName: 'Dana', customerEmail: 'dana@example.test', customerPhone: '', shippingAddress: '12 Main St', note: '',
       lines: [{ productId: 'p1', quantity: 3, unitPrice: 10 }],
     });
-    req.flush({ number: 7, total: 30 }, { status: 201, statusText: 'Created' });
+    req.flush({ number: 7, total: 30, trackingToken: 'TOKEN', emailSent: true }, { status: 201, statusText: 'Created' });
     await settle();
     expect(page.querySelector('.placed')?.textContent).toContain('#7');
     expect(page.querySelector('.placed')?.textContent).toContain('30.00');
+    expect(page.querySelector('.placed')?.textContent).toContain('We sent a confirmation to your email.');
+    expect(page.querySelector('.placed a.button')?.getAttribute('href')).toBe('/shop/orders/TOKEN');
     expect(JSON.parse(localStorage.getItem('trillix.basket.shop')!)).toEqual([]);
+  });
+
+  it('warns when the confirmation email failed, and still gives the link', async () => {
+    await settle();
+    fill({ customerName: 'Dana', customerEmail: 'dana@example.test', shippingAddress: '12 Main St' });
+    (await submit()).flush({ number: 7, total: 30, trackingToken: 'TOKEN', emailSent: false }, { status: 201, statusText: 'Created' });
+    await settle();
+    expect(page.querySelector('.placed')?.textContent).toContain("We couldn't email your confirmation. Keep this link to follow your order.");
+    expect(page.querySelector('.placed a.button')?.getAttribute('href')).toBe('/shop/orders/TOKEN');
   });
 
   it("shows why the store refused the order and re-checks the basket", async () => {
