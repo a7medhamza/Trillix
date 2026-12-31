@@ -18,7 +18,7 @@ implementing, testing and shipping it.
 
 | Who | Where | What they can do today |
 |---|---|---|
-| **Platform operator** (SuperAdmin) | `merchant-admin`, `/login` | Create, edit, deactivate and delete stores; enter any store to work inside it |
+| **Platform operator** (SuperAdmin) | `merchant-admin`, `/login` | Create, edit, deactivate and delete stores; set their logo, also used as the shop's favicon; enter any store to work inside it |
 | **Store staff** (Admin) | `merchant-admin`, `/{store}` | Dashboard, products and photos, stock, orders, staff accounts |
 | **Shopper** (no account) | `storefront`, `/{store}` | Browse and search products, fill a basket, order as a guest, follow the order from a private link |
 
@@ -373,7 +373,7 @@ active, and SuperAdmins.
 
 | Method | Route | Description |
 |---|---|---|
-| `GET` | `/api/stores/{slug}` | The store's name |
+| `GET` | `/api/stores/{slug}` | The store's name and logo |
 | `GET` | `/api/stores/{slug}/products` | Products on sale. `search`, `page`, `pageSize` (24 by default, 100 at most) |
 | `GET` | `/api/stores/{slug}/products/{productSlug}` | One product with its photos |
 | `POST` | `/api/stores/{slug}/orders` | Places an order → `number`, `total`, `trackingToken`, `emailSent` |
@@ -383,7 +383,7 @@ active, and SuperAdmins.
 | `POST` | `/api/stores/{slug}/orders/{token}/cancel` | Cancels until the order ships, and puts the stock back |
 
 The tracking token is the only key to an order. A change that the order's status no longer allows answers 409.
-Photos are served at `/media/products/{fileName}`.
+Photos and logos are served at `/media/products/{fileName}`.
 
 ### Platform (SuperAdmin, outside any store)
 
@@ -391,6 +391,7 @@ Photos are served at `/media/products/{fileName}`.
 |---|---|---|
 | `GET` `POST` | `/api/platform/tenants` | List and create stores |
 | `PUT` `DELETE` | `/api/platform/tenants/{id}` | Change or delete a store |
+| `PUT` `DELETE` | `/api/platform/tenants/{id}/logo` | Set (`image`: JPG, PNG or WEBP, 1 MB) or remove the store's logo |
 | `POST` | `/api/platform/tenants/{id}/enter` | Tokens to work inside that store. Changes are still recorded under the SuperAdmin's own name |
 
 The slugs `login`, `tenants`, `api`, `media`, `admin` and `platform` are reserved.

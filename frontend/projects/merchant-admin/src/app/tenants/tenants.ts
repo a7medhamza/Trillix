@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { AuthService, errorMessage } from '../auth';
 import { initials } from '../initials';
 import { Icon } from '../icon/icon';
@@ -14,6 +15,7 @@ interface Tenant {
   name: string;
   slug: string;
   isActive: boolean;
+  logo: string | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -58,6 +60,7 @@ export class Tenants implements OnInit {
   protected readonly drawerOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly editingName = signal('');
+  protected readonly logo = computed(() => this.tenants().find((t) => t.id === this.editingId())?.logo);
   protected readonly name = signal('');
   protected readonly slug = signal('');
   protected readonly isActive = signal(true);
@@ -105,6 +108,35 @@ export class Tenants implements OnInit {
       next: () => {
         this.busy.set(false);
         this.close();
+        this.load();
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(err));
+      },
+    });
+  }
+
+  /** A logo is saved at once, apart from the form's other fields. */
+  pickLogo(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append('image', file);
+    this.changeLogo(this.http.put(`${API}/${this.editingId()}/logo`, form));
+    input.value = ''; // so that picking the same file again counts as a change
+  }
+
+  removeLogo(): void {
+    this.changeLogo(this.http.delete(`${API}/${this.editingId()}/logo`));
+  }
+
+  private changeLogo(request: Observable<unknown>): void {
+    this.busy.set(true);
+    this.error.set('');
+    request.subscribe({
+      next: () => {
+        this.busy.set(false);
         this.load();
       },
       error: (err) => {

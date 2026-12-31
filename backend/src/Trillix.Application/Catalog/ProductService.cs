@@ -11,16 +11,9 @@ public class ProductService(
     IImageStorage storage,
     IUnitOfWork unitOfWork) : IProductService
 {
-    public const long MaxImageBytes = 5 * 1024 * 1024;
+    private const int MaxImageMegabytes = 5;
+    public const long MaxImageBytes = MaxImageMegabytes * 1024 * 1024;
     public const int MaxImagesPerProduct = 10;   // keeps one store from filling the disk
-
-    private static readonly Dictionary<string, string> AllowedImageTypes = new()
-    {
-        [".jpg"] = "image/jpeg",
-        [".jpeg"] = "image/jpeg",
-        [".png"] = "image/png",
-        [".webp"] = "image/webp"
-    };
 
     public Task<List<ProductListItem>> ListAsync(Guid tenantId, CancellationToken ct) => queries.ListAsync(tenantId, ct);
 
@@ -177,14 +170,7 @@ public class ProductService(
         if (existing + images.Count > MaxImagesPerProduct)
             return $"A product can have at most {MaxImagesPerProduct} photos ({existing} already).";
         foreach (var image in images)
-        {
-            var name = Path.GetFileName(image.FileName);
-            var ext = Path.GetExtension(name).ToLowerInvariant();
-            if (image.Length is 0 or > MaxImageBytes) return $"“{name}” must be between 1 byte and 5 MB.";
-            if (!AllowedImageTypes.ContainsKey(ext)) return $"“{name}”: only JPG, PNG and WEBP are allowed.";
-            if (!await ImageSignature.IsValidAsync(image.Content, ext, ct)) return $"“{name}” is not a valid image.";
-            image.Content.Position = 0;
-        }
+            if (await ImageRules.ErrorAsync(image, MaxImageMegabytes, ct) is { } error) return error;
         return null;
     }
 
@@ -199,7 +185,7 @@ public class ProductService(
             foreach (var image in images)
             {
                 var name = Path.GetFileName(image.FileName);
-                var ext = Path.GetExtension(name).ToLowerInvariant();
+                var ext = ImageRules.Extension(image);
                 var fileName = await storage.SaveAsync(image.Content, ext, ct);
                 stored.Add(fileName);
                 products.AddImage(new ProductImage
@@ -207,7 +193,7 @@ public class ProductService(
                     ProductId = productId,
                     FileName = fileName,
                     OriginalFileName = name,
-                    ContentType = AllowedImageTypes[ext],
+                    ContentType = ImageRules.ContentTypes[ext],
                     SizeBytes = image.Length,
                     SortOrder = sortOrder++,
                     IsPrimary = current.Count == 0 && stored.Count == 1,   // a product's first photo is its main one

@@ -107,6 +107,21 @@
             </button>
           </div>
 
+          @if (editingId()) {
+            <div class="logo-field">
+              @if (logo(); as file) {
+                <img [src]="'/media/products/' + file" [alt]="'Logo of ' + editingName()" />
+              }
+              <label class="field">Logo
+                <input #logoFile type="file" accept=".jpg,.jpeg,.png,.webp" (change)="pickLogo(logoFile)" [disabled]="busy()" aria-describedby="logo-hint" />
+                <span id="logo-hint" class="hint">JPG, PNG or WEBP, up to 1 MB, square if possible. Saved at once, and used as the shop's favicon.</span>
+              </label>
+              @if (logo()) {
+                <button type="button" class="link" (click)="removeLogo()" [disabled]="busy()">Remove logo</button>
+              }
+            </div>
+          }
+
           <form (ngSubmit)="save()">
             <label class="field">Company name <input name="name" [(ngModel)]="name" required maxlength="200" /></label>
             <label class="field">Address
@@ -127,7 +142,7 @@
             @if (editingId()) {
               <button type="button" class="secondary danger" (click)="remove()">Delete tenant</button>
             } @else {
-              <p class="small muted">Creates an empty workspace. Then use <b>Enter</b> to add its first admin on its Staff page.</p>
+              <p class="small muted">Creates an empty workspace. Then edit it to add a logo, or use <b>Enter</b> to add its first admin on its Staff page.</p>
             }
           </form>
         </aside>

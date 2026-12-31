@@ -485,6 +485,8 @@ select {
   font-weight: 700;
 }
 
+img.logo { background: none; object-fit: contain; }
+
 .group {
   display: flex;
   flex-direction: column;

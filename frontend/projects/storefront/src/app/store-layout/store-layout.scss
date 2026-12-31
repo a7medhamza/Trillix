@@ -60,3 +60,5 @@
 .store-footer { border-top: 1px solid var(--color-border); padding: var(--space-21) 0; }
 
 .missing { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: var(--space-8); }
+
+img.store-logo { background: none; object-fit: contain; }

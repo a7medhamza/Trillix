@@ -27,6 +27,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(t => t.Name).HasMaxLength(200).IsRequired();
             e.Property(t => t.Slug).HasMaxLength(63).IsRequired();   // max length of a DNS label
             e.HasIndex(t => t.Slug).IsUnique();
+            e.Property(t => t.Logo).HasMaxLength(100);
             AuditedByStaff(e);
         });
 

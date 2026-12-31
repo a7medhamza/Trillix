@@ -12,6 +12,7 @@ export interface Tenant {
   name: string;
   slug: string;
   isActive: boolean;
+  logo?: string | null;
 }
 
 /** The tenant of the current /{slug} pages, loaded once by the layout and read by its pages. */
