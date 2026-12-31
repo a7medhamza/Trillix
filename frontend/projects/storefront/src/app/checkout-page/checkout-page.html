@@ -3,7 +3,13 @@
     <h1>Thank you!</h1>
     <p>Your order <strong>#{{ order.number }}</strong> has been placed.</p>
     <p class="muted">Total {{ order.total | number: '1.2-2' }}, paid on delivery. The store will contact you to arrange it.</p>
-    <a class="button" [routerLink]="['/', slug()]">Continue shopping</a>
+    @if (order.emailSent) {
+      <p>We sent a confirmation to your email.</p>
+    } @else {
+      <p class="error">We couldn't email your confirmation. Keep this link to follow your order.</p>
+    }
+    <a class="button" [routerLink]="['/', slug(), 'orders', order.trackingToken]">Track your order</a>
+    <a [routerLink]="['/', slug()]">Continue shopping</a>
   </section>
 } @else {
   <a class="back small" [routerLink]="['/', slug(), 'basket']">← Back to basket</a>

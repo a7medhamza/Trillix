@@ -83,7 +83,7 @@ public sealed record NewProductForm
     [StringLength(50)] public string? Sku { get; init; }
     public required decimal Price { get; init; }
     public required int StockQuantity { get; init; }
-    public bool IsActive { get; init; } = true;
+    public bool? IsActive { get; init; }   // nullable: form binding turns a missing bool into false, whatever its default
 
-    public ProductCommand ToCommand() => new(Name, Description, Sku, Price, StockQuantity, IsActive);
+    public ProductCommand ToCommand() => new(Name, Description, Sku, Price, StockQuantity, IsActive ?? true);
 }

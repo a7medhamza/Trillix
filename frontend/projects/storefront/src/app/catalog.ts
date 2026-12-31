@@ -35,6 +35,19 @@ export const storeUrl = (slug: string) => `/api/stores/${encodeURIComponent(slug
 export interface PlacedOrder {
   number: number;
   total: number;
+  /** The secret in the link to the order's page. */
+  trackingToken: string;
+  emailSent: boolean;
+}
+
+/** What the tracking link shows: GET /api/stores/{slug}/orders/{token}. */
+export interface TrackedOrder {
+  number: number;
+  status: 'New' | 'Confirmed' | 'Shipped' | 'Delivered' | 'Cancelled';
+  canCancel: boolean;
+  total: number;
+  createdAt: string;
+  lines: { productName: string; unitPrice: number; quantity: number; lineTotal: number }[];
 }
 
 export const imageUrl =(fileName: string) => `/media/products/${encodeURIComponent(fileName)}`;

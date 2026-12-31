@@ -28,9 +28,25 @@ public static class StorefrontEndpoints
             {
                 var result = await orders.PlaceAsync(storeSlug, body, ct);
                 return result.Status == ResultStatus.Ok
-                    ? Results.Json(result.Value, statusCode: StatusCodes.Status201Created)   // no public URL to read an order back
+                    ? Results.Json(result.Value, statusCode: StatusCodes.Status201Created)   // its address is the tracking link, a secret: not in a header
                     : result.ToProblem();
             })
             .RequireRateLimiting(PlaceOrderPolicy);
+
+        // The customer's private link: the token is 32 random bytes, so it can't be guessed.
+        store.MapGet("/orders/{token}", async (string storeSlug, string token, IOrderService orders, CancellationToken ct) =>
+            (await orders.TrackAsync(storeSlug, token, ct)).ToOk());
+
+        store.MapPut("/orders/{token}/address", async (string storeSlug, string token, ChangeAddressCommand body, IOrderService orders, CancellationToken ct) =>
+            (await orders.ChangeAddressByCustomerAsync(storeSlug, token, body, ct)).ToNoContent())
+            .RequireRateLimiting(PlaceOrderPolicy);
+
+        store.MapPost("/orders/{token}/confirm", async (string storeSlug, string token, IOrderService orders, CancellationToken ct) =>
+            (await orders.ConfirmByCustomerAsync(storeSlug, token, ct)).ToNoContent())
+            .RequireRateLimiting(PlaceOrderPolicy);
+
+        store.MapPost("/orders/{token}/cancel", async (string storeSlug, string token, IOrderService orders, CancellationToken ct) =>
+            (await orders.CancelByCustomerAsync(storeSlug, token, ct)).ToNoContent())
+            .RequireRateLimiting(PlaceOrderPolicy);   // takes the same store lock as an order
     }
 }

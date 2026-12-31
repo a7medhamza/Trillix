@@ -52,9 +52,12 @@ public static class TenantEndpoints
         {
             var result = await service.CreateAsync(user.TenantId(), body.ToCommand(), user.StaffId(), ct);
             return result.Status == ResultStatus.Ok
-                ? Results.Created($"/api/tenant/staff/{result.Value!.Id}", result.Value)
+                ? Results.Created($"/api/tenant/staff/{result.Value!.Staff.Id}", result.Value)
                 : result.ToProblem();
         });
+
+        staff.MapPost("/{id:guid}/invite", async (Guid id, ClaimsPrincipal user, IStaffService service, CancellationToken ct) =>
+            (await service.ResendInviteAsync(user.TenantId(), id, user.StaffId(), ct)).ToOk());
 
         staff.MapPut("/{id:guid}", async (Guid id, StaffRequest body, ClaimsPrincipal user, IStaffService service, CancellationToken ct) =>
             (await service.UpdateAsync(user.TenantId(), id, body.ToCommand(), user.StaffId(), ct)).ToNoContent());
@@ -65,7 +68,8 @@ public static class TenantEndpoints
 }
 
 // Public and top-level: the .NET 10 validation generator skips internal and nested types.
-/// <param name="Password">Required when creating; on update, empty keeps the current password.</param>
+/// <param name="Password">Only on update, where empty keeps the current one: new staff choose theirs from the emailed link.</param>
+/// <param name="IsActive">Only on update: new staff are always active.</param>
 public sealed record StaffRequest(
     [StringLength(200)] string? FullName,
     [StringLength(256)] string? Email,

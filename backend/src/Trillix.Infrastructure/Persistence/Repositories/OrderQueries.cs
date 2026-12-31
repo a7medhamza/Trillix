@@ -29,6 +29,7 @@ public class OrderQueries(AppDbContext db) : IOrderQueries
         // Separate query, as for products: deleted staff still show by name.
         var changedBy = o.UpdatedBy is { } staffId
             ? await db.Staff.IgnoreQueryFilters().Where(s => s.Id == staffId).Select(s => s.FullName).FirstOrDefaultAsync(ct)
+            : o.UpdatedAt is not null ? "the customer"   // staff always leave their id
             : null;
 
         return new OrderDetails(

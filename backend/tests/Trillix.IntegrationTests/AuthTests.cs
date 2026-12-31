@@ -15,7 +15,9 @@ public class AuthTests(ApiFixture api)
         var shop = await api.NewShopAsync();
         var email = $"sam@{shop.Slug}.test";
         await (await shop.Client.PostAsJsonAsync("/api/tenant/staff",
-            new { fullName = "Sam Lee", email, password = "a-long-password", isActive = true })).JsonAsync();
+            new { fullName = "Sam Lee", email })).JsonAsync();
+        await api.Anonymous().PostAsJsonAsync("/api/admin/auth/activate",
+            new { token = api.Emails.TokenFor(email), password = "a-long-password" });
 
         var sam = await api.SignedInAsync(await SignIn(api.Anonymous(), email, "a-long-password", shop.Slug));
         Assert.Equal(shop.Slug, (await sam.GetJsonAsync("/api/tenant")).GetProperty("slug").GetString());

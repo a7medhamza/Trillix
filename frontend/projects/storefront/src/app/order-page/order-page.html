@@ -1,0 +1,51 @@
+@if (missing()) {
+  <h1>We can't find this order</h1>
+  <p class="muted">Check that you opened the whole link from your email. <a [routerLink]="['/', slug()]">Go to the shop</a></p>
+} @else if (order.error()) {
+  <p class="error" role="alert">Your order can't be loaded right now. Please try again in a moment.</p>
+} @else if (order.value(); as o) {
+  <div>
+    <h1>Order #{{ o.number }}</h1>
+    <p class="small muted">Placed {{ o.createdAt | date: 'mediumDate' }}, paid on delivery</p>
+  </div>
+
+  <p role="status">Status: <strong class="order-status">{{ o.status === 'New' ? 'Received' : o.status }}</strong></p>
+
+  <section class="summary" aria-label="Order summary">
+    <h2>Summary</h2>
+    <dl>
+      @for (l of o.lines; track $index) {
+        <div class="small"><dt>{{ l.quantity }} × {{ l.productName }}</dt><dd>{{ l.lineTotal | number: '1.2-2' }}</dd></div>
+      }
+      <div class="total"><dt>Total</dt><dd>{{ o.total | number: '1.2-2' }}</dd></div>
+    </dl>
+  </section>
+
+  @if (o.status === 'New') {
+    <details>
+      <summary>Change delivery address</summary>
+      <form #form class="address" (submit)="$event.preventDefault(); changeAddress(form)">
+        <label class="field">New delivery address
+          <textarea name="shippingAddress" autocomplete="street-address" rows="3" maxlength="500" required [disabled]="busy()"></textarea>
+        </label>
+        <button type="submit" class="secondary" [disabled]="busy()">Save address</button>
+      </form>
+    </details>
+  }
+
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (o.canCancel) {
+    <div class="actions">
+      @if (o.status === 'New') {
+        <button type="button" class="confirm" [disabled]="busy()" (click)="change('confirm')">Confirm order</button>
+      }
+      <button type="button" class="secondary cancel" [disabled]="busy()" (click)="cancel(o.number)">Cancel order</button>
+    </div>
+    <p class="small muted">You can cancel until the order ships.</p>
+  } @else if (o.status !== 'Cancelled') {
+    <p class="small muted">This order can no longer be cancelled here. To return it, contact the store.</p>
+  }
+} @else {
+  <p class="muted" aria-busy="true">Loading your order…</p>
+}

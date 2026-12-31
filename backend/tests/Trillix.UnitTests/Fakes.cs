@@ -1,4 +1,5 @@
 using Trillix.Application.Catalog;
+using Trillix.Application.Email;
 using Trillix.Application.Identity;
 using Trillix.Application.Ordering;
 using Trillix.Domain.Catalog;
@@ -24,7 +25,31 @@ public sealed class FakeUnitOfWork : IUnitOfWork
         return Task.FromResult(1);
     }
 
-    public Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken ct = default) => work();
+    public bool InTransaction { get; private set; }
+
+    public async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
+    {
+        InTransaction = true;
+        try { return await work(); }
+        finally { InTransaction = false; }
+    }
+}
+
+public sealed class FakeEmails : IEmailSender
+{
+    public List<EmailMessage> Sent { get; } = [];
+    public bool Fail { get; set; }
+    public Action? OnSend { get; set; }
+
+    public Task<bool> SendAsync(EmailMessage message)
+    {
+        OnSend?.Invoke();
+        if (!Fail) Sent.Add(message);
+        return Task.FromResult(!Fail);
+    }
+
+    /// <summary>The secret at the end of the link in the last email.</summary>
+    public string LastToken => System.Text.RegularExpressions.Regex.Match(Sent[^1].Text, @"https?://\S+/([\w-]+)").Groups[1].Value;
 }
 
 public sealed class FakeOrders : IOrderRepository
@@ -34,11 +59,20 @@ public sealed class FakeOrders : IOrderRepository
     public List<Order> Orders { get; } = [];
 
     public Task<Guid?> GetActiveStoreIdAsync(string storeSlug, CancellationToken ct) => Task.FromResult(StoreId);
-    public Task LockStoreAsync(Guid tenantId, CancellationToken ct) => Task.CompletedTask;
+    public int Locks { get; private set; }
+    public Task LockStoreAsync(Guid tenantId, CancellationToken ct)
+    {
+        Locks++;
+        return Task.CompletedTask;
+    }
     public Task<int> NextNumberAsync(Guid tenantId, CancellationToken ct) =>
         Task.FromResult(Orders.Where(o => o.TenantId == tenantId).Select(o => o.Number).DefaultIfEmpty().Max() + 1);
     public Task<List<Product>> GetProductsAsync(Guid tenantId, IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         Task.FromResult(Products.Where(p => p.TenantId == tenantId && !p.IsDeleted && ids.Contains(p.Id)).ToList());
+    public Task<bool> TrackingHashExistsAsync(Guid tenantId, string hash, CancellationToken ct) =>
+        Task.FromResult(Orders.Any(o => o.TrackingTokenHash == hash && o.TenantId == tenantId && !o.IsDeleted));
+    public Task<Order?> GetByTrackingHashAsync(Guid tenantId, string hash, CancellationToken ct) =>
+        Task.FromResult(Orders.FirstOrDefault(o => o.TrackingTokenHash == hash && o.TenantId == tenantId && !o.IsDeleted));
     public Task<Order?> GetAsync(Guid tenantId, Guid id, CancellationToken ct) =>
         Task.FromResult(Orders.FirstOrDefault(o => o.Id == id && o.TenantId == tenantId && !o.IsDeleted));
     public void Add(Order order) => Orders.Add(order);
@@ -70,6 +104,8 @@ public sealed class FakeStaff : IStaffRepository
         Task.FromResult(Items.FirstOrDefault(s => s.Id == id && !s.IsDeleted));
     public Task<Staff?> GetByEmailAsync(string email, CancellationToken ct) =>
         Task.FromResult(Items.FirstOrDefault(s => s.Email == email && !s.IsDeleted));
+    public Task<Staff?> GetByActivationHashAsync(string tokenHash, CancellationToken ct) =>
+        Task.FromResult(Items.FirstOrDefault(s => s.ActivationTokenHash == tokenHash && !s.IsDeleted));
     public Task<bool> AnyAsync(CancellationToken ct) => Task.FromResult(Items.Any(s => !s.IsDeleted));
     public Task<List<Staff>> ListByTenantAsync(Guid tenantId, CancellationToken ct) =>
         Task.FromResult(Items.Where(s => s.TenantId == tenantId && !s.IsDeleted).OrderBy(s => s.FullName).ToList());

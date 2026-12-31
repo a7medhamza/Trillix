@@ -24,7 +24,7 @@ public class AdminAuthService(
         }
 
         var staff = await staffMembers.GetByEmailAsync(normalized, ct);
-        if (staff is null || !staff.IsActive || !passwords.Verify(password, staff.PasswordHash) || !CanEnter(staff, tenant))
+        if (staff is null || !staff.IsActive || staff.PasswordHash == "" || !passwords.Verify(password, staff.PasswordHash) || !CanEnter(staff, tenant))
             return null;
 
         return await IssueAsync(staff, tenant, ct);

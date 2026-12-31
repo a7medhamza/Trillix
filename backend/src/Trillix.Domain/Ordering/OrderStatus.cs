@@ -20,4 +20,7 @@ public static class OrderStatusFlow
         OrderStatus.Shipped => [OrderStatus.Delivered, OrderStatus.Cancelled],   // cancelling a shipped order = the customer sent it back
         _ => []
     };
+
+    /// <summary>Customers can cancel by themselves until the order ships; after that it is a return, handled by the store.</summary>
+    public static bool CustomerCanCancel(this OrderStatus status) => status is OrderStatus.New or OrderStatus.Confirmed;
 }

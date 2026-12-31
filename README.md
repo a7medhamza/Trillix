@@ -131,13 +131,15 @@ Rules:
 - **Optimistic concurrency** on `Product` (`RowVersion`).
 - **Money as `decimal(18,2)`**.
 - **Passwords hashed with Argon2id**; refresh tokens stored only as SHA-256 hashes and rotated on each use.
+- **Emails are sent during the request, after the data is saved** (`IEmailSender`): a failed email never fails or undoes the work, it comes back as `emailSent: false` and the apps show a warning. The limit is 10 seconds.
+- **Links sent by email** (staff activation, order tracking) carry a random token, stored only as a SHA-256 hash.
 
 ---
 
 ## Tech stack
 
 **Backend**: .NET 10, ASP.NET Core Minimal APIs, EF Core (Code First) with SQL Server, JWT Bearer
-authentication, Argon2 (`Konscious.Security.Cryptography.Argon2`), xUnit v3.
+authentication, Argon2 (`Konscious.Security.Cryptography.Argon2`), MailKit (SMTP), xUnit v3.
 
 **Frontend**: Angular 22 (standalone components, signals), Angular SSR for the storefront, Vitest.
 
@@ -178,6 +180,23 @@ The API listens on `http://localhost:5215`. The admin UI is the Angular `merchan
 (min 12 characters) and `SeedSuperAdmin:FullName` when no staff exists yet. It is then recorded as
 `SeedSuperAdmin` in `dbo.MigrationHistory` and never runs again on that database. If the settings are
 missing, the run fails with exit code 1 and the seed is retried on the next run.
+
+### Emails
+
+Staff activation links and order confirmations go out by SMTP. Without these settings the app still works: it logs a
+warning, and the apps say that the email could not be sent. To see the emails on your PC without sending any, run a
+local test inbox such as [smtp4dev](https://github.com/rnwood/smtp4dev) on port 2525:
+
+```bash
+dotnet user-secrets set "Email:Host" "localhost"                       --project src/Trillix.Api
+dotnet user-secrets set "Email:Port" "2525"                            --project src/Trillix.Api
+dotnet user-secrets set "Email:From" "no-reply@trillix.test"           --project src/Trillix.Api
+dotnet user-secrets set "Email:StorefrontUrl" "http://localhost:4300"  --project src/Trillix.Api
+dotnet user-secrets set "Email:AdminUrl" "http://localhost:4200"       --project src/Trillix.Api
+```
+
+For a real provider, also set `Email:UserName` and `Email:Password`, in user secrets or environment variables only,
+never in an `appsettings` file. The connection is then always encrypted, or the email is not sent.
 
 ### Database changes (`Trillix.Migration`)
 
@@ -256,6 +275,8 @@ paths to `Trillix.Api`: a rewrite on the host (Vercel, Azure Static Web Apps), o
 | API | `ConnectionStrings__Default`, `Storage__ImagesPath` | Database, and a folder that survives restarts for product photos. |
 | API | `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` | Behind a proxy, takes the caller's address from `X-Forwarded-For`, so order and login limits are per shopper, not shared. Only set it when the API can be reached through the proxy alone: a caller who reaches it directly could fake the header. |
 | API | `RateLimits__OrdersPerMinute`, `RateLimits__LoginsPerMinute` | Optional, per address; both default to 10. |
+| API | `Email__Host`, `Email__Port` (587 by default), `Email__UserName`, `Email__Password`, `Email__From`, `Email__FromName` | Your email provider's SMTP settings. |
+| API | `Email__StorefrontUrl`, `Email__AdminUrl` (for example `https://shop.example.com`) | Where the links in the emails lead. |
 | Storefront server | `NG_ALLOWED_HOSTS` (for example `shop.example.com`) | Angular SSR only serves host names it knows; others get 400. `localhost` is allowed in `angular.json`. |
 | Storefront server | `API_URL` (for example `https://api.example.com`) | Renders pages by calling the API directly, and forwards the browser's `/api` and `/media` calls to it. Leave unset if the host already rewrites them. |
 | Admin app | rewrite `/api/*` and `/media/*` to the API | It is static files, with no server of its own. |
@@ -276,6 +297,7 @@ Auth routes are public; every other route needs a JWT and the policy noted with 
 | Method | Route | Description |
 |---|---|---|
 | `POST` | `/api/admin/auth/login` | Email + password (+ optional `tenantSlug`) → `accessToken`, `refreshToken`, `expiresIn` |
+| `POST` | `/api/admin/auth/activate` | `token` from the invitation email + `password` (min 12 characters) → the account can sign in. One use, 48 hours |
 | `POST` | `/api/admin/auth/refresh` | Rotate refresh token (keeps the session's tenant) |
 | `POST` | `/api/admin/auth/logout` | Revoke refresh token |
 
@@ -286,7 +308,8 @@ Auth routes are public; every other route needs a JWT and the policy noted with 
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/platform/tenants[/{id}]` | Manage tenants (**SuperAdmin** policy: a platform token, not one inside a tenant) |
 | `POST` | `/api/platform/tenants/{id}/enter` | Impersonation: tokens for the SuperAdmin to work inside the tenant |
 | `GET` | `/api/tenant` | The tenant the caller's token works in (**Tenant** policy) |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/tenant/staff[/{id}]` | That tenant's staff (**Tenant** policy). Password min 12 characters, required on create; empty on update keeps it. Nobody can deactivate or delete themselves |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/tenant/staff[/{id}]` | That tenant's staff (**Tenant** policy). Create takes a name and email, emails a link to choose a password, and answers `{ staff, emailSent }`. On update, an empty password keeps the current one. Nobody can deactivate or delete themselves |
+| `POST` | `/api/tenant/staff/{id}/invite` | Sends a new activation link to a member who has not chosen a password; older links stop working |
 
 - **Platform console** (`/login`, `/tenants` in merchant-admin): SuperAdmins only. Login without `tenantSlug`.
 - **Tenant administration** (`/{slug}`, login at `/{slug}/login`): login with `tenantSlug` accepts that tenant's active staff (while the tenant is active) and SuperAdmins. The token carries `tenant_id` and `tenant_slug` claims.
@@ -309,6 +332,17 @@ The catalog of the tenant in the caller's token. SKU and slug are unique per ten
 | `PUT` | `/api/tenant/products/{id}/images/{imageId}/primary` | Make this the main photo, shown first to shoppers |
 
 Static product images: `/media/products/{fileName}`.
+
+### Order tracking (public)
+
+`POST /api/stores/{slug}/orders` answers `number`, `total`, `trackingToken` and `emailSent`. The token is the only key to these routes:
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/api/stores/{slug}/orders/{token}` | Status, products, total and `canCancel`. No name, address or phone number |
+| `PUT` | `/api/stores/{slug}/orders/{token}/address` | The customer replaces the delivery address (`shippingAddress`) while the order is New. 409 after that |
+| `POST` | `/api/stores/{slug}/orders/{token}/confirm` | The customer confirms a New order, as staff can. 409 once it is shipped, delivered or cancelled |
+| `POST` | `/api/stores/{slug}/orders/{token}/cancel` | The customer cancels, and the stock goes back. 409 once the order has shipped |
 
 ---
 

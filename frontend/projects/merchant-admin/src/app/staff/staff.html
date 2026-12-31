@@ -4,7 +4,7 @@
       <span class="eyebrow">People</span>
       <h1>Staff <span class="count">· {{ staff().length }} {{ staff().length === 1 ? 'person' : 'people' }}</span></h1>
     </div>
-    <button type="button" (click)="add()">+ Add staff</button>
+    <button type="button" [disabled]="busy()" (click)="add()">+ Add staff</button>
   </header>
 
   <div class="toolbar" role="toolbar" aria-label="Filters">
@@ -16,10 +16,13 @@
       <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
         <option value="all">All</option>
         <option value="active">Active</option>
+        <option value="invited">Invited</option>
         <option value="inactive">Deactivated</option>
       </select>
     </label>
   </div>
+
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
 
   @if (loading()) {
     <p class="muted">Loading…</p>
@@ -38,13 +41,13 @@
                 <div class="who">
                   <span class="avatar" aria-hidden="true">{{ initials(s.fullName) }}</span>
                   <div>
-                    <button type="button" class="link name" (click)="edit(s)" [attr.aria-label]="'Edit ' + s.fullName">{{ s.fullName }}</button>
+                    <button type="button" class="link name" [disabled]="busy()" (click)="edit(s)" [attr.aria-label]="'Edit ' + s.fullName">{{ s.fullName }}</button>
                     <div class="muted">{{ s.email }}</div>
                   </div>
                 </div>
               </th>
               <td><span class="pill">{{ s.role }}</span></td>
-              <td><span class="status" [class.off]="!s.isActive">{{ s.isActive ? 'Active' : 'Deactivated' }}</span></td>
+              <td><span class="status" [class.off]="status(s) !== 'active'">{{ { active: 'Active', invited: 'Invited', inactive: 'Deactivated' }[status(s)] }}</span></td>
               <td>{{ s.createdAt | date: 'MMM y' }}</td>
             </tr>
           } @empty {
@@ -61,7 +64,7 @@
 @if (drawerOpen()) {
   <aside class="drawer" [attr.aria-label]="editingId() ? 'Edit staff member' : 'Add staff member'">
     <div class="drawer-head">
-      <h2>{{ editingId() ? 'Edit · ' + editingName() : 'Add staff member' }}</h2>
+      <h2>{{ editingId() ? 'Edit · ' + editing()?.fullName : 'Add staff member' }}</h2>
       <button type="button" class="close" aria-label="Close" (click)="close()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
@@ -70,11 +73,15 @@
     <form (ngSubmit)="save()">
       <label class="field">Full name <input name="fullName" [(ngModel)]="fullName" required maxlength="200" /></label>
       <label class="field">Email <input type="email" name="email" [(ngModel)]="email" required maxlength="256" autocomplete="off" /></label>
-      <label class="field">Password
-        <input type="password" name="password" [(ngModel)]="password" [required]="!editingId()" minlength="12" maxlength="256"
-               autocomplete="new-password" [placeholder]="editingId() ? 'Leave empty to keep' : 'At least 12 characters'" />
-      </label>
-      <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active: can sign in</label>
+      @if (editingId()) {
+        <label class="field">Password
+          <input type="password" name="password" [(ngModel)]="password" minlength="12" maxlength="256" autocomplete="new-password"
+                 [placeholder]="editing()?.invited ? 'Leave empty: they choose it from the email' : 'Leave empty to keep'" />
+        </label>
+        <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="isActive" /> Active: can sign in</label>
+      } @else {
+        <p class="small muted">They receive an email with a link to choose their password. It works for 48 hours.</p>
+      }
 
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
@@ -82,7 +89,11 @@
         <button type="button" class="secondary" (click)="close()">Cancel</button>
         <button type="submit" [disabled]="busy()">{{ editingId() ? 'Save changes' : 'Add staff' }}</button>
       </div>
-      @if (editingId()) {
+      @if (editing(); as s) {
+        @if (status(s) === 'invited') {
+          <button type="button" class="secondary resend" [disabled]="busy() || emailChanged()" (click)="resend()">Resend link</button>
+          @if (emailChanged()) { <span class="small muted">Save the new email first, then resend the link.</span> }
+        }
         <button type="button" class="secondary danger" (click)="remove()">Delete staff member</button>
       }
     </form>

@@ -36,6 +36,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(s => s.FullName).HasMaxLength(200).IsRequired();
             e.Property(s => s.PasswordHash).HasMaxLength(255).IsRequired();
             e.Property(s => s.Role).HasConversion<string>().HasMaxLength(20);
+            e.Property(s => s.ActivationTokenHash).HasMaxLength(64);
+            e.HasIndex(s => s.ActivationTokenHash).IsUnique();   // SQL Server: only where not null
             e.HasIndex(s => s.Email).IsUnique();   // global: dashboard login finds the tenant from the email
             e.HasOne<Tenant>().WithMany()
                 .HasForeignKey(s => s.TenantId)
@@ -88,6 +90,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(o => o.Note).HasMaxLength(1000);
             e.Property(o => o.Total).HasPrecision(18, 2);
             e.Property(o => o.RowVersion).IsRowVersion();
+            e.Property(o => o.TrackingTokenHash).HasMaxLength(64);
+            e.HasIndex(o => o.TrackingTokenHash).IsUnique();   // SQL Server: only where not null
             e.HasIndex(o => new { o.TenantId, o.Number }).IsUnique();
             e.HasIndex(o => new { o.TenantId, o.Status });
             e.HasOne<Tenant>().WithMany().HasForeignKey(o => o.TenantId).OnDelete(DeleteBehavior.NoAction);

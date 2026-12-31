@@ -1,0 +1,24 @@
+<div class="login-page">
+  <div class="corner"><app-theme-toggle /></div>
+  <main class="login-card">
+    <span class="logo" aria-hidden="true">{{ slug[0].toUpperCase() }}</span>
+    <div>
+      <h1>{{ slug }}</h1>
+      <p class="small muted">Choose your password to activate your account</p>
+    </div>
+
+    <form (ngSubmit)="submit()">
+      <label class="field">Password
+        <input type="password" name="password" [(ngModel)]="password" required minlength="12" maxlength="256"
+               autocomplete="new-password" placeholder="At least 12 characters" />
+      </label>
+      <label class="field">Repeat the password
+        <input type="password" name="repeat" [(ngModel)]="repeat" required maxlength="256" autocomplete="new-password" />
+      </label>
+
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Activate my account' }}</button>
+    </form>
+  </main>
+</div>

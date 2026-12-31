@@ -18,4 +18,8 @@ public class OrderStatusFlowTests
             foreach (var to in Enum.GetValues<OrderStatus>())
                 Assert.True(Allowed.Contains((from, to)) == from.Next().Contains(to), $"{from} -> {to}");
     }
+
+    [Fact]
+    public void Customers_can_cancel_until_the_order_ships() =>
+        Assert.Equal([OrderStatus.New, OrderStatus.Confirmed], Enum.GetValues<OrderStatus>().Where(s => s.CustomerCanCancel()));
 }
