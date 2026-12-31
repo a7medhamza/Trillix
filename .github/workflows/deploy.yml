@@ -1,0 +1,97 @@
+name: deploy
+
+# Only by hand: Actions > deploy > Run workflow. The tests run on their own, in backend.yml and frontend.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to deploy
+        type: choice
+        options: [everything, backend, frontend]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: deploy   # one deployment at a time
+
+jobs:
+  # Refuses other branches, and a half whose latest tests on master did not pass.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the branch and the tests
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/master ]; then echo "::error::Only master can be deployed."; exit 1; fi
+          for half in backend frontend; do
+            if [ "$WHAT" != everything ] && [ "$WHAT" != "$half" ]; then continue; fi
+            result=$(gh run list --workflow "$half.yml" --branch master --event push --limit 1 --json status,conclusion --jq '.[0] | .conclusion + " (" + .status + ")"')
+            echo "Latest $half tests on master: $result"
+            if [ "${result%% *}" != success ]; then echo "::error::The $half tests on master have not passed. Nothing was deployed."; exit 1; fi
+          done
+        env:
+          WHAT: ${{ inputs.what }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  backend:
+    needs: check
+    if: inputs.what != 'frontend'
+    runs-on: windows-latest   # has Web Deploy
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/Trillix.Migration -c Release -o publish/migration
+      - run: dotnet publish src/Trillix.Api -c Release -o publish/api
+
+      # Applies the new scripts only. If one fails, it is rolled back and the API is not deployed.
+      - name: Update the database
+        run: publish/migration/Trillix.Migration.exe
+        env:
+          ConnectionStrings__Default: ${{ secrets.DATABASE_CONNECTION }}
+
+      # DoNotDeleteRule: files that exist only on the server are left alone.
+      - name: Upload the API
+        run: |
+          $dest = "contentPath='$env:SITE',computerName='https://$env:SITE.siteasp.net:8172/msdeploy.axd?site=$env:SITE',userName='$env:SITE',password='$env:PASSWORD',authType='Basic',includeAcls='False'"
+          & "C:\Program Files (x86)\IIS\Microsoft Web Deploy V3\msdeploy.exe" -verb:sync "-source:contentPath='$PWD\publish\api'" "-dest:$dest" -enableRule:DoNotDeleteRule -disableLink:AppPoolExtension -disableLink:ContentExtension -disableLink:CertificateExtension
+        env:
+          SITE: ${{ secrets.WEBDEPLOY_SITE }}
+          PASSWORD: ${{ secrets.WEBDEPLOY_PASSWORD }}
+
+      # 401 = the API started and asks for a login.
+      - name: Check that the API answers
+        run: |
+          foreach ($try in 1..12) {
+            $code = curl.exe -s -o NUL -m 20 -w "%{http_code}" "$env:API_URL/api/tenant"
+            "Try ${try}: $code"
+            if ($code -eq '401') { exit 0 }
+            Start-Sleep 5
+          }
+          Write-Error "The API does not answer as expected. See Logs > ASP.NET Core debug on MonsterASP.NET."
+          exit 1
+        env:
+          API_URL: ${{ vars.API_URL }}
+
+  # After the backend, so that the apps never call an API that is not there yet. Render builds them itself.
+  frontend:
+    needs: [check, backend]
+    if: ${{ !cancelled() && !failure() && inputs.what != 'backend' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start both Render deployments
+        run: |
+          for hook in "$SHOP_HOOK" "$ADMIN_HOOK"; do
+            if [ -z "$hook" ]; then echo "::error::A Render deploy hook secret is missing."; exit 1; fi
+          done
+          for hook in "$SHOP_HOOK" "$ADMIN_HOOK"; do
+            curl -fsS -o /dev/null -X POST "$hook&ref=$GITHUB_SHA"
+          done
+        env:
+          SHOP_HOOK: ${{ secrets.RENDER_SHOP_HOOK }}
+          ADMIN_HOOK: ${{ secrets.RENDER_ADMIN_HOOK }}
