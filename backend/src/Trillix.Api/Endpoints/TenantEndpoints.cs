@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using Trillix.Application.Catalog;
 using Trillix.Application.Common;
 using Trillix.Application.Identity;
 using Trillix.Application.Tenancy;
@@ -28,6 +29,15 @@ public static class TenantEndpoints
 
         platform.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, ITenantService tenants, CancellationToken ct) =>
             (await tenants.DeleteAsync(id, user.StaffId(), ct)).ToNoContent());
+
+        platform.MapPut("/{id:guid}/logo", async (Guid id, IFormFile image, ClaimsPrincipal user, ITenantService tenants, CancellationToken ct) =>
+        {
+            await using var content = image.OpenReadStream();
+            return (await tenants.SetLogoAsync(id, new ImageUpload(content, image.FileName, image.Length), user.StaffId(), ct)).ToNoContent();
+        }).DisableAntiforgery();   // signed in by a header, not a cookie
+
+        platform.MapDelete("/{id:guid}/logo", async (Guid id, ClaimsPrincipal user, ITenantService tenants, CancellationToken ct) =>
+            (await tenants.RemoveLogoAsync(id, user.StaffId(), ct)).ToNoContent());
 
         // Impersonation: tokens that let the SuperAdmin work inside the tenant. Actions stay recorded under his own id.
         platform.MapPost("/{id:guid}/enter", async (Guid id, ClaimsPrincipal user, IAdminAuthService auth, CancellationToken ct) =>

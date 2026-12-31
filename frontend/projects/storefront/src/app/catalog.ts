@@ -2,6 +2,7 @@
 export interface StoreInfo {
   name: string;
   slug: string;
+  logo: string | null;
 }
 
 export interface StoreProduct {

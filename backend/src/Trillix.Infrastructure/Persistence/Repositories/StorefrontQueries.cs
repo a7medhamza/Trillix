@@ -12,7 +12,7 @@ public class StorefrontQueries(AppDbContext db) : IStorefrontQueries
     public Task<StoreInfo?> GetStoreAsync(string storeSlug, CancellationToken ct) =>
         db.Tenants.AsNoTracking()
             .Where(t => t.Slug == storeSlug && t.IsActive)
-            .Select(t => new StoreInfo(t.Name, t.Slug))
+            .Select(t => new StoreInfo(t.Name, t.Slug, t.Logo))
             .FirstOrDefaultAsync(ct);
 
     public async Task<StoreProductPage?> ListProductsAsync(string storeSlug, string? search, int page, int pageSize, CancellationToken ct)

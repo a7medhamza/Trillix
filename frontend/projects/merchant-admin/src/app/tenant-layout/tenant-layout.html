@@ -1,7 +1,11 @@
 <div class="shell">
   <nav id="sidebar" class="sidebar" [class.collapsed]="!sidebar.open()" aria-label="Main">
     <a class="brand" [routerLink]="['/', slug]">
-      <span class="logo" aria-hidden="true">{{ logo() }}</span>
+      @if (tenant()?.logo; as file) {
+        <img class="logo" [src]="'/media/products/' + file" alt="" />
+      } @else {
+        <span class="logo" aria-hidden="true">{{ logo() }}</span>
+      }
       <span class="label">{{ tenant()?.name ?? slug }}</span>
     </a>
 

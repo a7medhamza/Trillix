@@ -1,12 +1,15 @@
 using System.Text.RegularExpressions;
+using Trillix.Application.Catalog;
 using Trillix.Application.Common;
 using Trillix.Domain.Common;
 using Trillix.Domain.Tenancy;
 
 namespace Trillix.Application.Tenancy;
 
-public partial class TenantService(ITenantRepository tenants, IUnitOfWork unitOfWork) : ITenantService
+public partial class TenantService(ITenantRepository tenants, IImageStorage storage, IUnitOfWork unitOfWork) : ITenantService
 {
+    public const int MaxLogoMegabytes = 1;   // every page of the shop loads it
+
     // A DNS label: 1-63 chars, lowercase letters, digits and inner hyphens.
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")]
     private static partial Regex SlugPattern();
@@ -51,6 +54,41 @@ public partial class TenantService(ITenantRepository tenants, IUnitOfWork unitOf
         return Result.Ok();
     }
 
+    public async Task<Result> SetLogoAsync(Guid id, ImageUpload image, Guid actorId, CancellationToken ct)
+    {
+        if (await ImageRules.ErrorAsync(image, MaxLogoMegabytes, ct) is { } error) return Result.Invalid(error);
+        if (await tenants.GetAsync(id, ct) is not { } tenant) return Result.NotFound();
+
+        var fileName = await storage.SaveAsync(image.Content, ImageRules.Extension(image), ct);
+        try
+        {
+            await ChangeLogoAsync(tenant, fileName, actorId, ct);
+        }
+        catch
+        {
+            await storage.DeleteAsync(fileName, CancellationToken.None);
+            throw;
+        }
+        return Result.Ok();
+    }
+
+    public async Task<Result> RemoveLogoAsync(Guid id, Guid actorId, CancellationToken ct)
+    {
+        if (await tenants.GetAsync(id, ct) is not { } tenant) return Result.NotFound();
+        await ChangeLogoAsync(tenant, null, actorId, ct);
+        return Result.Ok();
+    }
+
+    /// <summary>The old file goes only once the change is saved.</summary>
+    private async Task ChangeLogoAsync(Tenant tenant, string? fileName, Guid actorId, CancellationToken ct)
+    {
+        var old = tenant.Logo;
+        tenant.Logo = fileName;
+        tenant.UpdatedBy = actorId;
+        await unitOfWork.SaveChangesAsync(ct);
+        if (old is not null) await storage.DeleteAsync(old, CancellationToken.None);
+    }
+
     public async Task<Result> DeleteAsync(Guid id, Guid actorId, CancellationToken ct)
     {
         var tenant = await tenants.GetAsync(id, ct);
@@ -74,5 +112,5 @@ public partial class TenantService(ITenantRepository tenants, IUnitOfWork unitOf
         return null;
     }
 
-    private static TenantItem ToItem(Tenant t) => new(t.Id, t.Name, t.Slug, t.IsActive, t.CreatedAt, t.UpdatedAt);
+    private static TenantItem ToItem(Tenant t) => new(t.Id, t.Name, t.Slug, t.IsActive, t.Logo, t.CreatedAt, t.UpdatedAt);
 }

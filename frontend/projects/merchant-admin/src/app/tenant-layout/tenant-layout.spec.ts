@@ -30,7 +30,7 @@ describe('TenantLayout', () => {
     fixture.detectChanges();
     TestBed.inject(HttpTestingController)
       .expectOne('/api/tenant')
-      .flush({ id: '1', name: 'Shop Ltd', slug: 'shop', isActive: true });
+      .flush({ id: '1', name: 'Shop Ltd', slug: 'shop', isActive: true, logo: 'l.png' });
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -42,6 +42,7 @@ describe('TenantLayout', () => {
 
     const page = await render();
     expect(page.querySelector('.brand')?.textContent).toContain('Shop Ltd');
+    expect(page.querySelector('.brand img.logo')?.getAttribute('src')).toBe('/media/products/l.png');
     expect(page.querySelector('.impersonation')?.textContent).toContain('Root Admin');
     expect(page.querySelector('.account .avatar')?.textContent).toBe('RA');
   });

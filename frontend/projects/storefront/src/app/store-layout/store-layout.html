@@ -9,7 +9,11 @@
     <div class="container bar">
       <a class="store-name" [routerLink]="['/', slug()]">
         @if (store.value(); as s) {
-          <span class="store-logo" aria-hidden="true">{{ s.name[0] }}</span>
+          @if (s.logo) {
+            <img class="store-logo" [src]="imageUrl(s.logo)" alt="" />
+          } @else {
+            <span class="store-logo" aria-hidden="true">{{ s.name[0] }}</span>
+          }
           <span>{{ s.name }}</span>
         } @else {
           <span class="store-logo skeleton" aria-hidden="true"></span>

@@ -28,6 +28,38 @@ describe('Tenants', () => {
     expect(rows[0].textContent).toContain('Active');
   });
 
+  it('uploads and removes the logo of the tenant being edited', async () => {
+    const shop = { id: '1', name: 'Shop', slug: 'shop', isActive: true, createdAt: '2026-12-13T10:00:00Z', updatedAt: null };
+    const fixture = TestBed.createComponent(Tenants);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/platform/tenants').flush([{ ...shop, logo: null }]);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('button[aria-label="Edit Shop"]')!.click();
+    await fixture.whenStable();
+
+    const input = page.querySelector<HTMLInputElement>('.logo-field input[type=file]')!;
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new Event('change'));
+    const put = http.expectOne('/api/platform/tenants/1/logo');
+    expect(put.request.method).toBe('PUT');
+    expect((put.request.body as FormData).get('image')).toBe(file);
+    put.flush(null);
+    http.expectOne('/api/platform/tenants').flush([{ ...shop, logo: 'l.png' }]);
+    await fixture.whenStable();
+    expect(page.querySelector('.logo-field img')?.getAttribute('src')).toBe('/media/products/l.png');
+
+    page.querySelector<HTMLButtonElement>('.logo-field button')!.click();
+    const del = http.expectOne('/api/platform/tenants/1/logo');
+    expect(del.request.method).toBe('DELETE');
+    del.flush(null);
+    http.expectOne('/api/platform/tenants').flush([{ ...shop, logo: null }]);
+    await fixture.whenStable();
+    expect(page.querySelector('.logo-field img')).toBeNull();
+  });
+
   it('enters a tenant: keeps the platform token and opens /{slug}', async () => {
     const auth = TestBed.inject(AuthService);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

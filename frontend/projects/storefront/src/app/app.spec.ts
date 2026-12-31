@@ -58,6 +58,24 @@ describe('Storefront routes', () => {
     expect(cards[1].textContent).toContain('Out of stock');
   });
 
+  it("shows the store's logo as badge and favicon, or the initial without one", async () => {
+    const icon = document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon', type: 'image/x-icon' }));
+    icon.setAttribute('href', 'favicon.ico');
+    const products = { items: [], total: 0, page: 1, pageSize: 24 };
+    try {
+      const withLogo = await open('/lamps', { '/api/stores/lamps': { name: 'Lamps', slug: 'lamps', logo: 'l.png' }, '/api/stores/lamps/products': products });
+      expect(withLogo.querySelector('img.store-logo')?.getAttribute('src')).toBe('/media/products/l.png');
+      expect(icon.getAttribute('href')).toBe('/media/products/l.png');
+      expect(icon.hasAttribute('type')).toBe(false);
+
+      const without = await open('/books', { '/api/stores/books': { name: 'Books', slug: 'books', logo: null }, '/api/stores/books/products': products });
+      expect(without.querySelector('.store-logo')?.textContent).toBe('B');
+      expect(icon.getAttribute('href')).toBe('favicon.ico');
+    } finally {
+      icon.remove();
+    }
+  });
+
   it('adds a product to the basket from its page, up to the stock', async () => {
     const page = await open('/shop/p/atlas', {
       '/api/stores/shop': { name: 'Shop', slug: 'shop' },

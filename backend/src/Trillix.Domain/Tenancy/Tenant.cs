@@ -8,4 +8,5 @@ public class Tenant : AuditableEntity
     public string Name { get; set; } = "";
     public string Slug { get; set; } = "";   // storefront subdomain, unique across the platform
     public bool IsActive { get; set; } = true;
+    public string? Logo { get; set; }   // file name in the photo storage; null: the apps show the first letter of the name
 }

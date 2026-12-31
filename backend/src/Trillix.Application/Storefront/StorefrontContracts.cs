@@ -2,7 +2,7 @@ namespace Trillix.Application.Storefront;
 
 // What shoppers may see of a store: only active stores and their active products.
 // Images are file names, served at /media/products/{name}.
-public record StoreInfo(string Name, string Slug);
+public record StoreInfo(string Name, string Slug, string? Logo);
 
 public record StoreProductItem(Guid Id, string Slug, string Name, decimal Price, int StockQuantity, string? Image);
 
